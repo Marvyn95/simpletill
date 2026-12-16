@@ -1,0 +1,434 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container py-1" style="max-width: 960px;">
+  <div class="mb-3">
+    <p class="text-muted small mb-0">Manage your company details, branches, and team members.</p>
+  </div>
+
+  <!-- Organization Details Section -->
+  <div class="card border-0 shadow-sm rounded-3 mb-3">
+    <div class="card-body p-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h5 class="h6 fw-semibold text-uppercase text-muted mb-0" style="letter-spacing: 0.04em;">Organization Details</h5>
+        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#editOrgModal">
+          Edit
+        </button>
+      </div>
+      <div class="row g-3">
+        <div class="col-sm-6">
+          <div class="text-muted small mb-0">Organization Name</div>
+          <div class="fw-medium">{{ organization.name if organization.name else 'Not Set' }}</div>
+        </div>
+        <div class="col-sm-6">
+          <div class="text-muted small mb-0">TIN Number</div>
+          <div class="fw-medium">{{ organization.tin if organization.tin else 'Not Set' }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Branches Section -->
+  <div class="card border-0 shadow-sm rounded-3 mb-3">
+    <div class="card-header bg-white border-0 pt-3 px-3 pb-2 d-flex justify-content-between align-items-center">
+      <h5 class="h6 fw-semibold text-uppercase text-muted mb-0" style="letter-spacing: 0.04em;">Branches</h5>
+      <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#addBranchModal">
+        + Add Branch
+      </button>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover table-sm align-middle mb-0">
+          <thead>
+            <tr class="text-muted small border-bottom">
+              <th class="fw-medium ps-3 py-2">Branch Name</th>
+              <th class="fw-medium py-2">Location / Address</th>
+              <th class="fw-medium text-end pe-3 py-2">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="border-top-0">
+            {% for branch in branches %}
+            <tr>
+              <td class="ps-3 py-2 fw-medium">{{ branch.name }}</td>
+              <td class="py-2 text-muted">{{ branch.location or '-' }}</td>
+              <td class="pe-3 py-2 text-end text-nowrap">
+                <button
+                  type="button"
+                  class="btn btn-sm btn-light text-secondary me-1 edit-branch-btn"
+                  data-bs-toggle="modal"
+                  data-bs-target="#editBranchModal{{ branch._id }}"
+                  data-id="{{ branch._id }}"
+                  data-name="{{ branch.name }}"
+                  data-location="{{ branch.location or '' }}">
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-light text-danger"
+                  data-bs-toggle="modal"
+                  data-bs-target="#deleteBranchModal{{ branch._id }}">
+                  Delete
+                </button>
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="3" class="text-center text-muted py-4">No branches added yet.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Employees Section -->
+  <div class="card border-0 shadow-sm rounded-3 mb-3">
+    <div class="card-header bg-white border-0 pt-3 px-3 pb-2 d-flex justify-content-between align-items-center">
+      <h5 class="h6 fw-semibold text-uppercase text-muted mb-0" style="letter-spacing: 0.04em;">Employees</h5>
+      <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#addEmployeeModal">
+        + Add Employee
+      </button>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover table-sm align-middle mb-0">
+          <thead>
+            <tr class="text-muted small border-bottom">
+              <th class="fw-medium ps-3 py-2">Name</th>
+              <th class="fw-medium py-2">Branch</th>
+              <th class="fw-medium py-2">Role</th>
+              <th class="fw-medium text-end pe-3 py-2">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="border-top-0">
+            {% for employee in employees %}
+            <tr>
+              <td class="ps-3 py-2 fw-medium">{{ employee.username }}</td>
+              <td class="py-2 text-muted">{{ employee.branch if employee.branch else '-' }}</td>
+              <td class="py-2">
+                <span class="badge rounded-pill px-2 py-1 fw-medium text-capitalize {{ 'bg-primary bg-opacity-10 text-primary' if employee.role == 'manager' else 'bg-secondary bg-opacity-10 text-secondary' }}">
+                  {{ employee.role }}
+                </span>
+              </td>
+              <td class="pe-3 py-2 text-end text-nowrap">
+                <button
+                  type="button"
+                  class="btn btn-sm btn-light text-secondary me-1 edit-employee-btn"
+                  data-bs-toggle="modal"
+                  data-bs-target="#editEmployeeModal{{ employee._id }}"
+                  data-id="{{ employee._id }}"
+                  data-name="{{ employee.name }}"
+                  data-email="{{ employee.email or '' }}"
+                  data-branch-id="{{ employee.branch_id or '' }}"
+                  data-role="{{ employee.role }}"
+                  title="Edit"
+                  aria-label="Edit">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M15.502 1.94a.5.5 0 0 1 0 .706L14.459 3.69l-2-2L13.502.646a.5.5 0 0 1 .707 0l1.293 1.293zm-1.75 2.456-2-2L4.939 9.21a.5.5 0 0 0-.121.196l-.805 2.414a.25.25 0 0 0 .316.316l2.414-.805a.5.5 0 0 0 .196-.12l6.813-6.814z"/>
+                    <path fill-rule="evenodd" d="M1 13.5A1.5 1.5 0 0 0 2.5 15h11a1.5 1.5 0 0 0 1.5-1.5v-6a.5.5 0 0 0-1 0v6a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5v-11a.5.5 0 0 1 .5-.5H9a.5.5 0 0 0 0-1H2.5A1.5 1.5 0 0 0 1 2.5z"/>
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-light text-danger"
+                  data-bs-toggle="modal"
+                  data-bs-target="#deleteEmployeeModal{{ employee._id }}"
+                  title="Delete"
+                  aria-label="Delete">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z"/>
+                    <path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z"/>
+                  </svg>
+                </button>
+                <form action="{{ url_for('organization_employees_block') }}" method="POST" class="d-inline">
+                  <input type="hidden" name="employee_id" value="{{ employee._id }}">
+                  <button
+                    type="submit"
+                    class="btn btn-sm btn-light {{ 'text-danger' if employee.inactive else 'text-success' }}"
+                    title="{{ 'Unblock' if employee.inactive else 'Block' }}"
+                    aria-label="{{ 'Unblock' if employee.inactive else 'Block' }}">
+                    {% if employee.inactive %}
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/>
+                      <path d="m10.97 4.97-.02.022-3.473 4.425-2.093-2.094a.75.75 0 0 0-1.06 1.06L6.97 11.03a.75.75 0 0 0 1.079-.02l3.992-4.99a.75.75 0 0 0-1.071-1.05"/>
+                    </svg>
+                    {% else %}
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/>
+                      <path d="M11.354 4.646a.5.5 0 0 0-.708 0l-6 6a.5.5 0 0 0 .708.708l6-6a.5.5 0 0 0 0-.708"/>
+                    </svg>
+                    {% endif %}
+                  </button>
+                </form>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-light text-danger"
+                  data-bs-toggle="modal"
+                  data-bs-target="#updatePasswordModal{{ employee._id }}"
+                  title="Update Password"
+                  aria-label="Update Password">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M0 8a4 4 0 0 1 7.465-2H14a.5.5 0 0 1 .354.146l1.5 1.5a.5.5 0 0 1 0 .708l-1.5 1.5a.5.5 0 0 1-.708 0L13 9.207l-.646.647a.5.5 0 0 1-.708 0L11 9.207l-.646.647a.5.5 0 0 1-.708 0L9 9.207l-.646.647A.5.5 0 0 1 8 10h-.535A4 4 0 0 1 0 8m4-3a3 3 0 1 0 2.712 4.285A.5.5 0 0 1 7.163 9h.63l.853-.854a.5.5 0 0 1 .708 0l.646.647.646-.647a.5.5 0 0 1 .708 0l.646.647.646-.647a.5.5 0 0 1 .708 0l.646.647.793-.793-1-1h-6.63a.5.5 0 0 1-.451-.285A3 3 0 0 0 4 5"/>
+                    <path d="M4 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/>
+                  </svg>
+                </button>
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="5" class="text-center text-muted py-4">No employees added yet.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Organization Modal -->
+<div class="modal fade" id="editOrgModal" tabindex="-1" aria-labelledby="editOrgModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form action="{{ url_for('organization_update') }}" method="POST" class="modal-content border-0 shadow rounded-3">
+      <div class="modal-header border-0 pb-0 px-3 pt-3">
+        <h5 class="modal-title fw-semibold" id="editOrgModalLabel">Organization Details</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-3">
+        <div class="mb-2">
+          <label for="orgName" class="form-label small text-muted fw-medium mb-1">Organization Name</label>
+          <input type="text" class="form-control form-control-sm" id="orgName" name="name" value="{{ organization.name if organization else '' }}" required>
+        </div>
+        <div class="mb-0">
+          <label for="orgTin" class="form-label small text-muted fw-medium mb-1">TIN Number</label>
+          <input type="text" class="form-control form-control-sm" id="orgTin" name="tin" value="{{ organization.tin if organization.tin else '' }}" >
+        </div>
+      </div>
+      <div class="modal-footer border-0 pt-0 px-3 pb-3">
+        <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-sm btn-primary px-3">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Add Branch Modal -->
+<div class="modal fade" id="addBranchModal" tabindex="-1" aria-labelledby="addBranchModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form action="/organization/branches/add" method="POST" class="modal-content border-0 shadow rounded-3">
+      <div class="modal-header border-0 pb-0 px-3 pt-3">
+        <h5 class="modal-title fw-semibold" id="addBranchModalLabel">Add Branch</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-3">
+        <div class="mb-2">
+          <label for="addBranchName" class="form-label small text-muted fw-medium mb-1">Branch Name</label>
+          <input type="text" class="form-control form-control-sm" id="addBranchName" name="name" required>
+        </div>
+        <div class="mb-0">
+          <label for="addBranchLocation" class="form-label small text-muted fw-medium mb-1">Location / Address</label>
+          <input type="text" class="form-control form-control-sm" id="addBranchLocation" name="location">
+        </div>
+      </div>
+      <div class="modal-footer border-0 pt-0 px-3 pb-3">
+        <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-sm btn-primary px-3">Add Branch</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+
+<!-- Edit Branch Modals -->
+{% for branch in branches %}
+<div class="modal fade" id="editBranchModal{{ branch._id }}" tabindex="-1" aria-labelledby="editBranchModalLabel{{ branch._id }}" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form action="{{ url_for('organization_branches_edit') }}" method="POST" class="modal-content border-0 shadow rounded-3">
+      <input type="hidden" name="branch_id" value="{{ branch._id }}">
+      <div class="modal-header border-0 pb-0 px-3 pt-3">
+        <h5 class="modal-title fw-semibold" id="editBranchModalLabel{{ branch._id }}">Edit Branch</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-3">
+        <div class="mb-2">
+          <label for="editBranchName{{ branch._id }}" class="form-label small text-muted fw-medium mb-1">Branch Name</label>
+          <input type="text" class="form-control form-control-sm" id="editBranchName{{ branch._id }}" name="name" value="{{ branch.name }}" required>
+        </div>
+        <div class="mb-0">
+          <label for="editBranchLocation{{ branch._id }}" class="form-label small text-muted fw-medium mb-1">Location / Address</label>
+          <input type="text" class="form-control form-control-sm" id="editBranchLocation{{ branch._id }}" name="location" value="{{ branch.location or '' }}">
+        </div>
+      </div>
+      <div class="modal-footer border-0 pt-0 px-3 pb-3">
+        <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-sm btn-primary px-3">Update Branch</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endfor %}
+
+
+<!-- Branch Delete Modals -->
+{% for branch in branches %}
+<div class="modal fade" id="deleteBranchModal{{ branch._id }}" tabindex="-1" aria-labelledby="deleteBranchModalLabel{{ branch._id }}" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form action="{{ url_for('organization_branches_delete') }}" method="POST" class="modal-content border-0 shadow rounded-3">
+      <input type="hidden" name="branch_id" value="{{ branch._id }}">
+      <div class="modal-header border-0 pb-0 px-3 pt-3">
+        <h5 class="modal-title fw-semibold" id="deleteBranchModalLabel{{ branch._id }}">Delete Branch</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-3">
+        <p class="mb-0 small text-muted">Are you sure you want to delete <span class="fw-semibold text-dark">{{ branch.name }}</span>? This action cannot be undone.</p>
+      </div>
+      <div class="modal-footer border-0 pt-0 px-3 pb-3">
+        <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-sm btn-danger px-3">Delete</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endfor %}
+
+<!-- Add Employee Modal -->
+<div class="modal fade" id="addEmployeeModal" tabindex="-1" aria-labelledby="addEmployeeModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form action="{{ url_for('organization_employees_add') }}" method="POST" class="modal-content border-0 shadow rounded-3">
+      <div class="modal-header border-0 pb-0 px-3 pt-3">
+        <h5 class="modal-title fw-semibold" id="addEmployeeModalLabel">Add Employee</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-3">
+        <div class="mb-2">
+          <label for="addEmployeeName" class="form-label small text-muted fw-medium mb-1">User Name</label>
+          <input type="text" class="form-control form-control-sm" id="addEmployeeName" name="name" required>
+        </div>
+
+        <div class="mb-2">
+          <label for="addEmployeePassword" class="form-label small text-muted fw-medium mb-1">Password</label>
+          <input type="password" class="form-control form-control-sm" id="addEmployeePassword" name="password" required>
+        </div>
+
+        <div class="mb-0">
+          <label for="addEmployeeRole" class="form-label small text-muted fw-medium mb-1">Role</label>
+          <select class="form-select form-select-sm" id="addEmployeeRole" name="role" required>
+            <option value="cashier">Cashier</option>
+            <option value="manager">Manager</option>
+          </select>
+        </div>
+
+        <div class="mb-2">
+          <label for="addEmployeeBranch" class="form-label small text-muted fw-medium mb-1">Branch</label>
+          <select class="form-select form-select-sm" id="addEmployeeBranch" name="branch_id">
+            <option value="">-- Select Branch --</option>
+            {% for branch in branches %}
+            <option value="{{ branch._id }}">{{ branch.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+
+      </div>
+      <div class="modal-footer border-0 pt-0 px-3 pb-3">
+        <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-sm btn-primary px-3">Add Employee</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% for employee in employees %}
+<!-- Edit Employee Modal -->
+<div class="modal fade" id="editEmployeeModal{{ employee._id }}" tabindex="-1" aria-labelledby="editEmployeeModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form id="editEmployeeForm{{ employee._id }}" action="{{ url_for('organization_employees_edit') }}" method="POST" class="modal-content border-0 shadow rounded-3">
+      <input type="hidden" name="employee_id" value="{{ employee._id }}">
+      <div class="modal-header border-0 pb-0 px-3 pt-3">
+        <h5 class="modal-title fw-semibold" id="editEmployeeModalLabel">Edit Employee</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-3">
+        <div class="mb-2">
+          <label for="editEmployeeName{{ employee._id }}" class="form-label small text-muted fw-medium mb-1">User Name</label>
+          <input type="text" class="form-control form-control-sm" id="editEmployeeName{{ employee._id }}" value="{{ employee.username }}" name="name" required>
+        </div>
+
+        <div class="mb-0">
+          <label for="editEmployeeRole{{ employee._id }}" class="form-label small text-muted fw-medium mb-1">Role</label>
+          <select class="form-select form-select-sm" id="editEmployeeRole{{ employee._id }}" name="role" required>
+            <option value="manager" {% if employee.role == 'manager' %}selected{% endif %}>Manager</option>
+            <option value="cashier" {% if employee.role == 'cashier' %}selected{% endif %}>Cashier</option>
+          </select>
+        </div>
+
+        <div class="mb-2">
+          <label for="editEmployeeBranch{{ employee._id }}" class="form-label small text-muted fw-medium mb-1">Branch</label>
+          <select class="form-select form-select-sm" id="editEmployeeBranch{{ employee._id }}" name="branch_id">
+            <option value="">-- Select Branch --</option>
+            {% for branch in branches %}
+            <option value="{{ branch._id }}" {% if employee.branch_id == branch._id | string %}selected{% endif %}>{{ branch.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+      </div>
+      <div class="modal-footer border-0 pt-0 px-3 pb-3">
+        <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-sm btn-primary px-3">Update Employee</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endfor %}
+
+<!-- Employee Delete Modals -->
+{% for employee in employees %}
+<div class="modal fade" id="deleteEmployeeModal{{ employee._id }}" tabindex="-1" aria-labelledby="deleteEmployeeModalLabel{{ employee._id }}" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form action="{{ url_for('organization_employees_delete') }}" method="POST" class="modal-content border-0 shadow rounded-3">
+      <input type="hidden" name="employee_id" value="{{ employee._id }}">
+      <div class="modal-header border-0 pb-0 px-3 pt-3">
+        <h5 class="modal-title fw-semibold" id="deleteEmployeeModalLabel{{ employee._id }}">Delete Employee</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-3">
+        <p class="mb-0 small text-muted">Are you sure you want to delete <span class="fw-semibold text-dark">{{ employee.username }}</span>? This action cannot be undone.</p>
+      </div>
+      <div class="modal-footer border-0 pt-0 px-3 pb-3">
+        <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-sm btn-danger px-3">Delete</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endfor %}
+
+
+<!-- Employee password update models -->
+ {% for employee in employees %}
+<div class="modal fade" id="updatePasswordModal{{ employee._id }}" tabindex="-1" aria-labelledby="updatePasswordModalLabel{{ employee._id }}" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form action="{{ url_for('organization_employees_update_password') }}" method="POST" class="modal-content border-0 shadow rounded-3">
+      <input type="hidden" name="employee_id" value="{{ employee._id }}">
+      <div class="modal-header border-0 pb-0 px-3 pt-3">
+        <h5 class="modal-title fw-semibold" id="updatePasswordModalLabel{{ employee._id }}">Update Password</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-3">
+        <div class="mb-2">
+          <label for="newPassword{{ employee._id }}" class="form-label small text-muted fw-medium mb-1">New Password</label>
+          <input type="password" class="form-control form-control-sm" id="newPassword{{ employee._id }}" name="new_password" required>
+        </div>
+      </div>
+      <div class="modal-footer border-0 pt-0 px-3 pb-3">
+        <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-sm btn-primary px-3">Update Password</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endfor %}
+
+{% endblock %}

@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container py-3">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h5 class="mb-0">Inventory Management</h5>
+    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addItemModal">
+      + Add Item
+    </button>
+  </div>
+
+  <!-- Inventory Items Table -->
+  <div class="card">
+    <!-- <div class="card-header py-1 px-2">
+      <h6 class="mb-0 small fw-semibold">Inventory Items</h6>
+    </div> -->
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-sm table-striped table-hover align-middle mb-0 small">
+          <thead class="table-light">
+            <tr>
+              <th class="py-1 px-2">Item</th>
+              <th class="py-1 px-2">Units</th>
+              <th class="py-1 px-2">Quantity</th>
+              <th class="py-1 px-2">Price</th>
+              <th class="py-1 px-2 text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in items %}
+            <tr>
+              <td class="py-1 px-2">{{ item.name }}</td>
+              <td class="py-1 px-2">{{ item.units }}</td>
+              <td class="py-1 px-2">{{ item.quantity if item.quantity else "0" }}</td>
+              <td class="py-1 px-2">{{ "%.2f"|format(item.price|float) if item.price else "0.00" }}</td>
+              <td class="py-1 px-2 text-end text-nowrap">
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-primary py-0 px-1 me-1"
+                  data-bs-toggle="modal"
+                  data-bs-target="#restockItemModal{{ item._id }}"
+                  data-id="{{ item._id }}"
+                  data-name="{{ item.name }}"
+                  data-units="{{ item.units }}"
+                >
+                  Restock
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-secondary py-0 px-1 me-1"
+                  data-bs-toggle="modal"
+                  data-bs-target="#editItemModal{{ item._id }}"
+                  data-id="{{ item._id }}"
+                  data-name="{{ item.name }}"
+                  data-units="{{ item.units }}"
+                  data-quantity="{{ item.quantity }}"
+                  data-price="{{ item.price }}"
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-danger py-0 px-1"
+                  data-bs-toggle="modal"
+                  data-bs-target="#deleteItemModal{{ item._id }}"
+                  data-id="{{ item._id }}"
+                  data-name="{{ item.name }}"
+                  data-action="{{ url_for('delete_inventory_item', item_id=item._id) if url_for is defined else '#' }}"
+                  title="Delete"
+                  aria-label="Delete"
+                >
+                  <i class="bi bi-trash"></i>
+                </button>
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="5" class="text-center text-muted py-2">No inventory items found.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Inventory Item Modal -->
+<div class="modal fade" id="addItemModal" tabindex="-1" aria-labelledby="addItemModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <form method="POST" action="{{ url_for('add_inventory_item') if url_for is defined else '#' }}">
+        <div class="modal-header py-2">
+          <h6 class="modal-title" id="addItemModalLabel">Add Inventory Item</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body py-2">
+          <div class="mb-2">
+            <label for="item_name" class="form-label form-label-sm mb-1">Item Name</label>
+            <input type="text" class="form-control form-control-sm" id="item_name" name="name" placeholder="e.g. Sugar" required>
+          </div>
+          <div class="mb-2">
+            <label for="units" class="form-label form-label-sm mb-1">Units</label>
+            <input type="text" class="form-control form-control-sm" id="units" name="units" placeholder="e.g. kg, pcs, L" required>
+          </div>
+        </div>
+        <div class="modal-footer py-2">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm">Add</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+
+{% for item in items %}
+<!-- Edit Inventory Item Modal -->
+<div class="modal fade" id="editItemModal{{ item._id }}" tabindex="-1" aria-labelledby="editItemModalLabel{{ item._id }}" aria-hidden="true">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <form id="editItemForm{{ item._id }}" method="POST" action="{{ url_for('update_inventory_item') }}">
+        <div class="modal-header py-2">
+          <h6 class="modal-title" id="editItemModalLabel{{ item._id }}">Edit Inventory Item</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body py-2">
+          <input type="hidden" id="edit_item_id_{{ item._id }}" name="id" value="{{ item._id }}">
+          <div class="mb-2">
+            <label for="edit_item_name_{{ item._id }}" class="form-label form-label-sm mb-1">Item Name</label>
+            <input type="text" class="form-control form-control-sm" id="edit_item_name_{{ item._id }}" name="name" value="{{ item.name }}" required>
+          </div>
+          <div class="mb-2">
+            <label for="edit_units_{{ item._id }}" class="form-label form-label-sm mb-1">Units</label>
+            <input type="text" class="form-control form-control-sm" id="edit_units_{{ item._id }}" name="units" value="{{ item.units }}" required>
+          </div>
+          <div class="mb-2">
+            <label for="edit_quantity_{{ item._id }}" class="form-label form-label-sm mb-1">Quantity in Stock</label>
+            <input type="number" step="any" min="0" class="form-control form-control-sm" id="edit_quantity_{{ item._id }}" name="quantity" value="{{ item.quantity if item.quantity else 0 }}" required>
+          </div>
+          <div class="mb-2">
+            <label for="edit_price_{{ item._id }}" class="form-label form-label-sm mb-1">Current Price</label>
+            <input type="number" step="0.01" min="0" class="form-control form-control-sm" id="edit_price_{{ item._id }}" name="price" value="{{ item.price if item.price else 0 }}" required>
+          </div>
+        </div>
+        <div class="modal-footer py-2">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Restock Inventory Item Modal -->
+<div class="modal fade" id="restockItemModal{{ item._id }}" tabindex="-1" aria-labelledby="restockItemModalLabel{{ item._id }}" aria-hidden="true">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <form id="restockItemForm{{ item._id }}" method="POST" action="{{ url_for('restock_inventory_item') }}">
+        <input type="hidden" name="item_id" value="{{ item._id }}">
+        <div class="modal-header py-2">
+          <h6 class="modal-title" id="restockItemModalLabel{{ item._id }}">Restock {{ item.name }}</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body py-2">
+          <input type="hidden" id="restock_item_id_{{ item._id }}" name="id" value="{{ item._id }}">
+          <div class="mb-2">
+            <label for="restock_quantity_{{ item._id }}" class="form-label form-label-sm mb-1">Quantity ({{ item.units }})</label>
+            <input type="number" step="any" min="0" class="form-control form-control-sm" id="restock_quantity_{{ item._id }}" name="quantity" required>
+          </div>
+          <div class="mb-2">
+            <label for="restock_unit_cost_{{ item._id }}" class="form-label form-label-sm mb-1">Unit Cost</label>
+            <input type="number" step="0.01" min="0" class="form-control form-control-sm" id="restock_unit_cost_{{ item._id }}" name="unit_cost" required>
+          </div>
+        </div>
+        <div class="modal-footer py-2">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm">Restock</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Inventory Item Modal -->
+<div class="modal fade" id="deleteItemModal{{ item._id }}" tabindex="-1" aria-labelledby="deleteItemModalLabel{{ item._id }}" aria-hidden="true">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <form id="deleteItemForm{{ item._id }}" method="POST" action="{{ url_for('delete_inventory_item') }}">
+        <div class="modal-header py-2">
+          <h6 class="modal-title" id="deleteItemModalLabel{{ item._id }}">Delete Inventory Item</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body py-2">
+          <input type="hidden" id="delete_item_id_{{ item._id }}" name="item_id" value="{{ item._id }}">
+          <p class="small mb-0">Are you sure you want to delete <strong id="delete_item_name_{{ item._id }}">{{ item.name }}</strong>?</p>
+        </div>
+        <div class="modal-footer py-2">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endfor %}
+
+{% endblock %}

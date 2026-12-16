@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SimpleTill — Home Dashboard</title>
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+    integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+    crossorigin="anonymous"
+  />
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+  />
+  <style>
+    :root {
+      --st-primary: #4f46e5;
+      --st-primary-dark: #4338ca;
+      --st-primary-soft: rgba(79, 70, 229, 0.1);
+      --st-bg: #f4f6fb;
+      --st-surface: #ffffff;
+      --st-text: #1e293b;
+      --st-muted: #64748b;
+      --st-border: #e2e8f0;
+      --st-sidebar-width: 260px;
+    }
+
+    body {
+      background-color: var(--st-bg);
+      color: var(--st-text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      min-height: 100vh;
+    }
+
+    /* Brand & Buttons */
+    .btn-primary-theme {
+      background-color: var(--st-primary);
+      border-color: var(--st-primary);
+      color: #fff;
+    }
+
+    .btn-primary-theme:hover,
+    .btn-primary-theme:focus {
+      background-color: var(--st-primary-dark);
+      border-color: var(--st-primary-dark);
+      color: #fff;
+    }
+
+    .text-primary-theme {
+      color: var(--st-primary) !important;
+    }
+
+    .bg-primary-soft {
+      background-color: var(--st-primary-soft);
+      color: var(--st-primary);
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: var(--st-sidebar-width);
+      background-color: var(--st-surface);
+      border-right: 1px solid var(--st-border);
+    }
+
+    @media (min-width: 992px) {
+      .sidebar-desktop {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        z-index: 1020;
+        overflow-y: auto;
+      }
+
+      .main-wrapper {
+        margin-left: var(--st-sidebar-width);
+      }
+    }
+
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--st-primary), #6366f1);
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25);
+    }
+
+    .nav-sidebar .nav-link {
+      color: var(--st-muted);
+      font-weight: 500;
+      border-radius: 0.65rem;
+      padding: 0.65rem 0.9rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      transition: all 0.15s ease-in-out;
+    }
+
+    .nav-sidebar .nav-link:hover {
+      background-color: var(--st-bg);
+      color: var(--st-text);
+    }
+
+    .nav-sidebar .nav-link.active {
+      background-color: var(--st-primary-soft);
+      color: var(--st-primary);
+      font-weight: 600;
+    }
+
+    /* Topbar */
+    .topbar {
+      background-color: var(--st-surface);
+      border-bottom: 1px solid var(--st-border);
+      position: sticky;
+      top: 0;
+      z-index: 1010;
+    }
+
+    /* Cards */
+    .dashboard-card {
+      background-color: var(--st-surface);
+      border: 1px solid var(--st-border);
+      border-radius: 1rem;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+    }
+
+    .kpi-icon {
+      width: 46px;
+      height: 46px;
+      border-radius: 0.85rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+    }
+
+    .quick-action-btn {
+      border: 1px solid var(--st-border);
+      border-radius: 0.85rem;
+      background-color: var(--st-surface);
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .quick-action-btn:hover {
+      transform: translateY(-2px);
+      border-color: var(--st-primary);
+      box-shadow: 0 6px 16px rgba(79, 70, 229, 0.08);
+    }
+
+    /* Simple Bar Chart */
+    .chart-bar-wrap {
+      height: 180px;
+      display: flex;
+      align-items: flex-end;
+      gap: 0.75rem;
+    }
+
+    .chart-bar-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.4rem;
+      height: 100%;
+      justify-content: flex-end;
+    }
+
+    .chart-bar {
+      width: 100%;
+      max-width: 34px;
+      border-radius: 0.45rem 0.45rem 0.2rem 0.2rem;
+      background: linear-gradient(180deg, var(--st-primary), #818cf8);
+      transition: opacity 0.2s ease;
+    }
+
+    .chart-bar:hover {
+      opacity: 0.85;
+    }
+
+    .avatar-circle {
+      min-width: 36px;
+      height: 36px;
+      padding: 0 0.75rem;
+      border-radius: 9999px;
+      background-color: var(--st-primary-soft);
+      color: var(--st-primary);
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.875rem;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <!-- Desktop Sidebar -->
+  <aside class="sidebar sidebar-desktop d-none d-lg-flex flex-column p-3">
+    <a href="#" class="d-flex align-items-center gap-2 text-decoration-none text-dark mb-4 px-2 pt-1">
+      <span class="brand-logo"><i class="bi bi-receipt-cutoff"></i></span>
+      <div>
+        <div class="fw-bold fs-5 lh-1">SimpleTill</div>
+        <small class="text-muted">POS &amp; Inventory</small>
+      </div>
+    </a>
+
+    <ul class="nav flex-column nav-sidebar gap-1 mb-auto">
+      <li class="nav-item">
+        <a class="nav-link {{ 'active' if request.endpoint == 'home' else '' }}" href="{{ url_for('home') }}"><i class="bi bi-grid-1x2-fill"></i> Transactions</a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link {{ 'active' if request.endpoint == 'inventory' else '' }}" href="{{ url_for('inventory') }}"><i class="bi bi-box-seam"></i> Inventory</a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link {{ 'active' if request.endpoint == 'reports' else '' }}" href="{{ url_for('reports') }}"><i class="bi bi-bar-chart-line"></i> Reports</a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link {{ 'active' if request.endpoint == 'organization' else '' }}" href="{{ url_for('organization') }}"><i class="bi bi-gear"></i> Organization</a>
+      </li>
+    </ul>
+
+    <div class="dashboard-card p-3 mt-4 bg-light border-0">
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <span class="badge bg-success-subtle text-success rounded-pill">Shift Open</span>
+        <small class="text-muted ms-auto">{{ user.branch.name or '' }}</small>
+      </div>
+      <p class="small text-muted mb-2">Signed in at {{ session['login_time'] }}</p>
+      <a href="{{ url_for('signout') }}" class="btn btn-outline-danger btn-sm w-100">
+        <i class="bi bi-box-arrow-right me-1"></i> Sign Out
+      </a>
+    </div>
+  </aside>
+
+  <!-- Mobile Offcanvas Sidebar -->
+  <div class="offcanvas offcanvas-start sidebar" tabindex="-1" id="mobileSidebar" aria-labelledby="mobileSidebarLabel">
+    <div class="offcanvas-header border-bottom">
+      <a href="#" class="d-flex align-items-center gap-2 text-decoration-none text-dark" id="mobileSidebarLabel">
+        <span class="brand-logo"><i class="bi bi-receipt-cutoff"></i></span>
+        <span class="fw-bold fs-5">SimpleTill</span>
+      </a>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body d-flex flex-column p-3">
+      <ul class="nav flex-column nav-sidebar gap-1 mb-auto">
+        <li class="nav-item">
+          <a class="nav-link {{ 'active' if request.endpoint == 'home' else '' }}" href="{{ url_for('home') }}"><i class="bi bi-grid-1x2-fill"></i> Transactions</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {{ 'active' if request.endpoint == 'inventory' else '' }}" href="{{ url_for('inventory') }}"><i class="bi bi-box-seam"></i> Inventory</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {{ 'active' if request.endpoint == 'reports' else '' }}" href="{{ url_for('reports') }}"><i class="bi bi-bar-chart-line"></i> Reports</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {{ 'active' if request.endpoint == 'organization' else '' }}" href="{{ url_for('organization') }}"><i class="bi bi-gear"></i> Organization</a>
+        </li>
+
+      </ul>
+      <div class="border-top pt-3 mt-3">
+        <a href="{{ url_for('signout') }}" class="btn btn-outline-danger btn-sm w-100">
+          <i class="bi bi-box-arrow-right me-1"></i> Sign Out
+        </a>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Main Content Wrapper -->
+  <div class="main-wrapper d-flex flex-column min-vh-100">
+    <!-- Top Navbar -->
+    <header class="topbar px-3 px-md-4 py-2">
+      <div class="d-flex align-items-center justify-content-between gap-3">
+        <div class="d-flex align-items-center gap-2">
+          <button
+            class="btn btn-light border d-lg-none"
+            type="button"
+            data-bs-toggle="offcanvas"
+            data-bs-target="#mobileSidebar"
+            aria-controls="mobileSidebar"
+            aria-label="Toggle navigation"
+          >
+            <i class="bi bi-list fs-5"></i>
+          </button>
+          <div class="d-none d-sm-block">
+            <h1 class="h5 fw-bold mb-0">{{ organization.name }}</h1>
+            <small class="text-muted">Welcome back, {{ user.username }}</small>
+          </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-2 gap-md-3">
+
+          <!-- <form class="d-none md-flex d-md-flex" role="search">
+            <div class="input-group input-group-sm">
+              <span class="input-group-text bg-light border-end-0 text-muted">
+                <i class="bi bi-search"></i>
+              </span>
+              <input
+                type="search"
+                class="form-control bg-light border-start-0"
+                placeholder="Search products, receipts..."
+                aria-label="Search"
+              />
+            </div>
+          </form> -->
+
+          <div class="dropdown">
+            <button
+              class="btn btn-light border rounded-pill d-flex align-items-center gap-2 py-1 px-2"
+              type="button"
+              data-bs-toggle="dropdown"
+              aria-expanded="false"
+            >
+              <span class="avatar-circle">{{user.username}}</span>
+              <span class="d-none d-md-inline small fw-semibold">{{user.role}}</span>
+              <i class="bi bi-chevron-down small text-muted"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 mt-2">
+              <li><a class="dropdown-item text-danger" href="{{ url_for('signout') }}"><i class="bi bi-box-arrow-right me-2"></i>Sign Out</a></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="flex-grow-1">
+      {% block content %}
+
+      {% endblock %}
+    </div>
+
+    <!-- Footer -->
+    <footer class="sticky-bottom mt-auto px-3 px-md-4 py-3 border-top bg-white text-center text-sm-start">
+      <div class="d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2 small text-muted">
+        <span>&copy; 2026 SimpleTill. All rights reserved.</span>
+        <span>v1.0.0 &middot; Responsive Dashboard</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Floating Flash Messages -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div
+        class="position-fixed top-0 end-0 p-3 d-flex flex-column gap-2"
+        style="z-index: 1080; max-width: 420px; width: 100%; pointer-events: none;"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {% for category, message in messages %}
+          {% set alert_type = 'danger' if category == 'error' else ('info' if category == 'message' else category) %}
+          <div
+            class="alert alert-{{ alert_type }} alert-dismissible fade show shadow mb-0"
+            role="alert"
+            style="pointer-events: auto;"
+          >
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <script
+    src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+    integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
+    crossorigin="anonymous"
+  ></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      document.querySelectorAll('.alert-dismissible').forEach(function (alertEl) {
+        setTimeout(function () {
+          bootstrap.Alert.getOrCreateInstance(alertEl).close();
+        }, 5000);
+      });
+    });
+  </script>
+</body>
+</html>
