@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+      <h4 class="mb-1 fw-semibold text-dark">Stock Movement</h4>
+      <p class="text-muted small mb-0">View and manage inventory stock adjustments and history</p>
+    </div>
+    <a href="/inventory" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-2 px-3 py-2 shadow-sm">
+      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+        <path fill-rule="evenodd" d="M15 8a.5.5 0 0 0-.5-.5H2.707l3.147-3.146a.5.5 0 1 0-.708-.708l-4 4a.5.5 0 0 0 0 .708l4 4a.5.5 0 0 0 .708-.708L2.707 8.5H14.5A.5.5 0 0 0 15 8"/>
+      </svg>
+      Back to Inventory
+    </a>
+  </div>
+
+  <div class="card border-0 shadow-sm rounded-3 overflow-hidden mb-4">
+    <div class="card-body p-0">
+      <div class="table-responsive" style="max-height: calc(100vh - 260px); min-height: 200px; overflow-y: auto;">
+        <table class="table table-sm table-hover align-middle mb-0 small">
+          <thead class="table-light text-uppercase text-muted sticky-top" style="font-size: 0.7rem; letter-spacing: 0.04em; z-index: 1;">
+            <tr>
+              <th class="py-2 px-2">Item</th>
+              <th class="py-2 px-2 text-end">Quantity</th>
+              <th class="py-2 px-2 text-end">Unit Cost</th>
+              <th class="py-2 px-2">Date</th>
+              <th class="py-2 px-2">User</th>
+              <th class="py-2 px-2 text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for movement in movements %}
+            <tr>
+              <td class="py-1 px-2 fw-medium text-dark">{{ movement.item_name }}</td>
+              <td class="py-1 px-2 text-end fw-semibold">{{ movement.quantity }}</td>
+              <td class="py-1 px-2 text-end text-muted">{{ movement.unit_cost }}</td>
+              <td class="py-1 px-2 text-muted">{{ movement.formatted_date }}</td>
+              <td class="py-1 px-2 text-muted">{{ movement.user_name }}</td>
+              <td class="py-1 px-2 text-end text-nowrap">
+                <div class="d-inline-flex gap-1">
+                  <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 d-inline-flex align-items-center gap-1" title="Edit stock movement" data-bs-toggle="modal" data-bs-target="#editMovementModal{{ movement._id }}">
+                    <i class="bi bi-pencil"></i>
+                  </button>
+                  <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 d-inline-flex align-items-center gap-1" title="Delete stock movement" data-bs-toggle="modal" data-bs-target="#deleteMovementModal{{ movement._id }}">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="7" class="text-center text-muted py-4">
+                No stock movements recorded yet.
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  {% for movement in movements %}
+  <!-- Edit Stock Movement Modal -->
+  <div class="modal fade" id="editMovementModal{{ movement._id }}" tabindex="-1" aria-labelledby="editMovementModalLabel{{ movement._id }}" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <form action="{{ url_for('edit_stock_movement') }}" method="POST">
+            <input type="hidden" name="movement_id" value="{{ movement._id }}">
+          <div class="modal-header">
+            <h5 class="modal-title fw-semibold" id="editMovementModalLabel{{ movement._id }}">Edit Stock Movement</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div class="mb-3">
+              <label class="form-label small text-muted mb-1">Item</label>
+              <input type="text" class="form-control bg-light" value="{{ movement.item_name }}" readonly>
+            </div>
+            <div class="mb-3">
+              <label for="editQuantity{{ movement._id }}" class="form-label small text-muted mb-1">Quantity</label>
+              <input type="number" step="any" class="form-control" id="editQuantity{{ movement._id }}" name="quantity" value="{{ movement.quantity }}" required>
+            </div>
+            <div class="mb-0">
+              <label for="editUnitCost{{ movement._id }}" class="form-label small text-muted mb-1">Unit Cost</label>
+              <input type="number" step="any" class="form-control" id="editUnitCost{{ movement._id }}" name="unit_cost" value="{{ movement.unit_cost }}" required>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Stock Movement Modal -->
+  <div class="modal fade" id="deleteMovementModal{{ movement._id }}" tabindex="-1" aria-labelledby="deleteMovementModalLabel{{ movement._id }}" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <form action="{{ url_for('delete_stock_movement') }}" method="POST">
+            <input type="hidden" name="movement_id" value="{{ movement._id }}">
+          <div class="modal-header">
+            <h5 class="modal-title fw-semibold text-danger" id="deleteMovementModalLabel{{ movement._id }}">Delete Stock Movement</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <p class="mb-0">Are you sure you want to delete the stock movement for <strong>{{ movement.item_name }}</strong> (Quantity: <strong>{{ movement.quantity }}</strong>)?</p>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+
+</div>
+
+{% endblock %}

@@ -712,3 +712,123 @@ def delete_inventory_item():
     return redirect(url_for('inventory'))
 
 
+@app.route('/organization/inventory/stock_movement', methods=['GET'])
+def stock_movement():
+    if 'user_id' not in session:
+        return redirect(url_for('signin'))
+
+    user = db.users.find_one({'_id': ObjectId(session['user_id'])})
+
+    if not user:
+        session.clear()
+        return redirect(url_for('signin'))
+
+    organization = db.organizations.find_one({'_id': ObjectId(user.get('organization_id'))})
+
+    if not organization:
+        flash('Organization not found!', 'error')
+        return redirect(url_for('signin'))
+
+    if user.get('role') not in ['admin', 'manager']:
+        flash('You do not have permission to view stock movements!', 'error')
+        return redirect(url_for('inventory'))
+
+    user['branch'] = db.branches.find_one({'_id': ObjectId(user.get('branch_id'))}) if user.get('branch_id') else None
+
+    stock_movements = list(db.inventory_movement.find({'organization_id': str(organization.get('_id'))}).sort('date', -1))
+
+    items = list(db.inventory.find({'organization_id': str(organization.get('_id'))}))
+    employees = list(db.users.find({'organization_id': str(organization.get('_id'))}))
+
+    for movement in stock_movements:
+        item = next((i for i in items if str(i.get('_id')) == movement.get('item_id')), None)
+        employee = next((e for e in employees if str(e.get('_id')) == movement.get('user_id')), None)
+        movement['user_name'] = employee.get('username') if employee else 'Unknown'
+        movement['item_name'] = item.get('name') if item else 'Unknown'
+        movement['formatted_date'] = movement.get('date').strftime('%d-%b-%Y') if movement.get('date') else 'Unknown'
+
+    return render_template('stock_movement.html', movements=stock_movements, user=user, organization=organization)
+
+
+@app.route('/organization/inventory/stock_movement/edit', methods=['POST'])
+def edit_stock_movement():
+    if 'user_id' not in session:
+        return redirect(url_for('signin'))
+
+    user = db.users.find_one({'_id': ObjectId(session['user_id'])})
+
+    if not user:
+        session.clear()
+        return redirect(url_for('signin'))
+
+    organization = db.organizations.find_one({'_id': ObjectId(user.get('organization_id'))})
+
+    if not organization:
+        flash('Organization not found!', 'error')
+        return redirect(url_for('signin'))
+
+    if user.get('role') not in ['admin', 'manager']:
+        flash('You do not have permission to edit stock movements!', 'error')
+        return redirect(url_for('stock_movement'))
+
+    movement_id = request.form.get('movement_id')
+    quantity = request.form.get('quantity')
+    unit_cost = request.form.get('unit_cost')
+
+    movement = db.inventory_movement.find_one({'_id': ObjectId(movement_id), 'organization_id': str(organization.get('_id'))})
+
+    if not movement:
+        flash('Stock movement not found!', 'error')
+        return redirect(url_for('stock_movement'))
+
+    db.inventory.update_one(
+        {'_id': ObjectId(movement.get('item_id')), 'organization_id': str(organization.get('_id'))},
+        {'$inc': {'quantity': float(quantity) - movement.get('quantity', 0)}}
+    )
+
+    db.inventory_movement.update_one(
+        {'_id': ObjectId(movement_id), 'organization_id': str(organization.get('_id'))},
+        {'$set': {'quantity': float(quantity), 'unit_cost': float(unit_cost)}}
+    )
+
+    flash('Stock movement updated successfully!', 'success')
+    return redirect(url_for('stock_movement'))
+
+@app.route('/organization/inventory/stock_movement/delete', methods=['POST'])
+def delete_stock_movement():
+    if 'user_id' not in session:
+        return redirect(url_for('signin'))
+
+    user = db.users.find_one({'_id': ObjectId(session['user_id'])})
+
+    if not user:
+        session.clear()
+        return redirect(url_for('signin'))
+
+    organization = db.organizations.find_one({'_id': ObjectId(user.get('organization_id'))})
+
+    if not organization:
+        flash('Organization not found!', 'error')
+        return redirect(url_for('signin'))
+
+    if user.get('role') not in ['admin', 'manager']:
+        flash('You do not have permission to delete stock movements!', 'error')
+        return redirect(url_for('stock_movement'))
+
+    movement_id = request.form.get('movement_id')
+
+    movement = db.inventory_movement.find_one({'_id': ObjectId(movement_id), 'organization_id': str(organization.get('_id'))})
+
+    if not movement:
+        flash('Stock movement not found!', 'error')
+        return redirect(url_for('stock_movement'))
+
+    db.inventory.update_one(
+        {'_id': ObjectId(movement.get('item_id')), 'organization_id': str(organization.get('_id'))},
+        {'$inc': {'quantity': -movement.get('quantity', 0)}}
+    )
+
+    db.inventory_movement.delete_one({'_id': ObjectId(movement_id), 'organization_id': str(organization.get('_id'))})
+
+    flash('Stock movement deleted successfully!', 'success')
+    return redirect(url_for('stock_movement'))
