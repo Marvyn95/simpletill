@@ -745,7 +745,7 @@ def stock_movement():
         employee = next((e for e in employees if str(e.get('_id')) == movement.get('user_id')), None)
         movement['user_name'] = employee.get('username') if employee else 'Unknown'
         movement['item_name'] = item.get('name') if item else 'Unknown'
-        movement['formatted_date'] = movement.get('date').strftime('%d-%b-%Y') if movement.get('date') else 'Unknown'
+        movement['formatted_date'] = movement.get('date').strftime('%d %b %Y') if movement.get('date') else 'Unknown'
 
     return render_template('stock_movement.html', movements=stock_movements, user=user, organization=organization)
 
