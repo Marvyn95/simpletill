@@ -4,6 +4,7 @@ from bson import ObjectId
 from werkzeug.security import generate_password_hash, check_password_hash
 import json
 import datetime
+from decimal import Decimal
 
 
 @app.route('/signup', methods=['GET', 'POST'])
@@ -91,9 +92,32 @@ def home():
         flash('Organization not found!', 'error')
         return redirect(url_for('signin'))
 
+    branches = list(db.branches.find({'organization_id': user.get('organization_id')}))
+
     user['branch'] = db.branches.find_one({'_id': ObjectId(user.get('branch_id'))})
+
+    stock_items = list(db.inventory.find({'organization_id': user.get('organization_id')}))
+
+    for item in stock_items:
+        item['_id'] = str(item['_id'])
+
+    transactions = list(db.transactions.find({'organization_id': user.get('organization_id')}))
+
+    for tx in transactions:
+        tx['_id'] = str(tx['_id'])
+        tx['branch'] = next((b for b in branches if str(b['_id']) == str(tx.get('branch_id'))), None)
+        for item in tx.get('items', []):
+            item_name = next((s.get('name') for s in stock_items if str(s['_id']) == str(item.get('item_id'))), None)
+            item['item_name'] = item_name if item_name else ''
+        tx['timestamp_edited'] = tx.get('timestamp').strftime('%d %b %Y') if tx.get('timestamp') else ''
     
-    return render_template('transactions.html', user=user, organization=organization)
+    return render_template('transactions.html',
+                           user=user,
+                           organization=organization,
+                           stock_items=stock_items,
+                           branches=branches,
+                           transactions=transactions
+                           )
 
 @app.route('/signout')
 def signout():
@@ -832,3 +856,102 @@ def delete_stock_movement():
 
     flash('Stock movement deleted successfully!', 'success')
     return redirect(url_for('stock_movement'))
+
+
+@app.route('/transactions/new_sale', methods=['POST'])
+def new_sale():
+    if request.method != 'POST':
+        return redirect(url_for('transactions'))
+
+    if 'user_id' not in session:
+        return redirect(url_for('signin'))
+    
+    user = db.users.find_one({'_id': ObjectId(session['user_id'])})
+
+    if not user:
+        session.clear()
+        return redirect(url_for('signin'))
+
+    organization = db.organizations.find_one({'_id': ObjectId(user.get('organization_id'))})
+
+    if not organization:
+        flash('Organization not found!', 'error')
+        return redirect(url_for('signin'))
+
+    tx_type = request.form.get('transaction_type')
+    branch_id = request.form.get('branch_id')
+
+    raw_items = request.form.get('items', '[]')
+    
+    try:
+        items = json.loads(raw_items)
+    except ValueError:
+        items = []
+
+    if not items:
+        flash('No items provided for the sale!', 'error')
+        return redirect(url_for('transactions'))
+
+    total_paid = Decimal(request.form.get('total_paid', '0'))
+
+    customer_name = request.form.get('customer_name', '').strip()
+    customer_phone = request.form.get('customer_phone', '').strip()
+
+    computed_total = Decimal('0')
+    for item in items:
+        unit_price = Decimal(item.get('unit_price', '0'))
+        quantity = Decimal(item.get('quantity', '0'))
+        computed_total += unit_price * quantity
+
+    transaction_details = {
+        'organization_id': str(organization.get('_id')),
+        'user_id': str(user.get('_id')),
+        'transaction_type': tx_type,
+        'branch_id': branch_id,
+        'items': items,
+        'total_paid': str(total_paid),
+        'computed_total': str(computed_total),
+        'customer_name': customer_name,
+        'customer_phone': customer_phone,
+        'timestamp': datetime.datetime.now()
+    }
+
+    db.transactions.insert_one(transaction_details)
+
+    flash('Sale recorded successfully!', 'success')
+    return redirect(url_for('home'))
+
+
+@app.route('/transactions/view/<id>', methods=['GET'])
+def view_transaction(id):
+    if 'user_id' not in session:
+        return redirect(url_for('signin'))
+
+    user = db.users.find_one({'_id': ObjectId(session['user_id'])})
+
+    if not user:
+        session.clear()
+        return redirect(url_for('signin'))
+
+    organization = db.organizations.find_one({'_id': ObjectId(user.get('organization_id'))})
+
+    if not organization:
+        flash('Organization not found!', 'error')
+        return redirect(url_for('signin'))
+
+    transaction = db.transactions.find_one({'_id': ObjectId(id), 'organization_id': str(organization.get('_id'))})
+
+    if not transaction:
+        flash('Transaction not found!', 'error')
+        return redirect(url_for('transactions'))
+
+    branches = db.branches.find({'organization_id': str(organization.get('_id'))})
+    
+    user['branch'] = next((branch for branch in branches if str(branch.get('_id')) == user.get('branch_id')), None)
+
+    transaction['branch_name'] = next((branch.get('name') for branch in branches if str(branch.get('_id')) == transaction.get('branch_id')), None)
+
+    return render_template('view_transaction.html',
+                           user=user,
+                           organization=organization,
+                           transaction=transaction)

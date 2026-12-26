@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container-fluid py-2 py-md-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 d-print-none">
+    <div>
+      <h2 class="h5 mb-0">
+        Transaction #{{ transaction.reference or transaction.id }}
+      </h2>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="javascript:history.back()" class="btn btn-sm btn-outline-secondary">
+        Back
+      </a>
+      <button type="button" class="btn btn-sm btn-primary" onclick="window.print()">
+        Print Receipt
+      </button>
+    </div>
+  </div>
+
+  {% if transaction %}
+  {% set total_price = (transaction.total if transaction.total is defined and transaction.total is not none else (transaction.total_amount if transaction.total_amount is defined and transaction.total_amount is not none else 0))|float %}
+  {% set total_paid = (transaction.total_paid if transaction.total_paid is defined and transaction.total_paid is not none else (transaction.amount_paid if transaction.amount_paid is defined and transaction.amount_paid is not none else 0))|float %}
+  {% set balance_remaining = (transaction.balance_remaining if transaction.balance_remaining is defined and transaction.balance_remaining is not none else (transaction.balance if transaction.balance is defined and transaction.balance is not none else (total_price - total_paid)))|float %}
+
+  <!-- Minimal Top Summary -->
+  <div class="row g-2 g-md-3 pb-2 pb-md-3 mb-3 border-bottom small">
+    <div class="col-6 col-md-4">
+      <div class="mb-1">
+        <span class="text-muted d-block">Transaction Type</span>
+        <span class="fw-semibold">{{ (transaction.transaction_type or transaction.type or 'Sale')|title }}</span>
+      </div>
+      <div class="mb-1">
+        <span class="text-muted d-block">Date &amp; Time</span>
+        <span>
+          {% if transaction.created_at %}
+            {{ transaction.created_at.strftime('%Y-%m-%d %H:%M:%S') if transaction.created_at.strftime is defined else transaction.created_at }}
+          {% else %}
+            —
+          {% endif %}
+        </span>
+      </div>
+      <div>
+        <span class="text-muted d-block">Employee</span>
+        <span>
+          {{ transaction.employee.username if transaction.employee is defined and transaction.employee and transaction.employee.username is defined else (transaction.employee.name if transaction.employee is defined and transaction.employee and transaction.employee.name is defined else (transaction.cashier.username if transaction.cashier is defined and transaction.cashier else (transaction.user.username if transaction.user is defined and transaction.user else (transaction.employee_name or transaction.cashier_name or '—')))) }}
+        </span>
+        {% if transaction.branch_name %}
+        <span class="text-muted d-block">Branch: {{ transaction.branch_name }}</span>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="col-6 col-md-4">
+      <div class="mb-1">
+        <span class="text-muted d-block">Customer Name</span>
+        <span class="fw-semibold">
+          {{ transaction.customer.name if transaction.customer and transaction.customer.name is defined else (transaction.customer or transaction.customer_name or 'Walk-in Customer') }}
+        </span>
+      </div>
+      <div>
+        <span class="text-muted d-block">Customer Phone</span>
+        <span>
+          {{ transaction.customer.phone if transaction.customer and transaction.customer.phone is defined and transaction.customer.phone else (transaction.customer_phone or '—') }}
+        </span>
+      </div>
+    </div>
+
+    <div class="col-12 col-md-4 pt-2 pt-md-0 border-top border-md-0">
+      <div class="d-flex justify-content-between mb-1">
+        <span class="text-muted">Total Price</span>
+        <span class="fw-semibold">{{ "%.2f"|format(total_price) }}</span>
+      </div>
+      <div class="d-flex justify-content-between mb-1">
+        <span class="text-muted">Total Paid</span>
+        <span>{{ "%.2f"|format(total_paid) }}</span>
+      </div>
+      <div class="d-flex justify-content-between pt-1 border-top">
+        <span class="text-muted fw-semibold">Balance Remaining</span>
+        <span class="fw-bold {% if balance_remaining > 0 %}text-danger{% endif %}">{{ "%.2f"|format(balance_remaining) }}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Items Table -->
+  <div class="table-responsive mb-3">
+    <table class="table table-sm table-hover align-middle mb-0 small">
+      <thead class="table-light">
+        <tr>
+          <th class="d-none d-sm-table-cell">#</th>
+          <th>Item</th>
+          <th class="text-center text-nowrap">Qty</th>
+          <th class="text-end text-nowrap">Price</th>
+          <th class="text-end text-nowrap">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% set line_items = transaction.get('items', []) %}
+        {% for item in line_items %}
+        {% set unit_price = (item.unit_price if item.unit_price is defined else (item.price if item.price is defined else 0))|float %}
+        {% set qty = (item.quantity if item.quantity is defined else (item.qty if item.qty is defined else 1))|float %}
+        {% set item_discount = (item.discount if item.discount is defined and item.discount is not none else 0)|float %}
+        {% set line_total = (item.total if item.total is defined and item.total is not none else (unit_price * qty - item_discount))|float %}
+        <tr>
+          <td class="d-none d-sm-table-cell text-muted">{{ loop.index }}</td>
+          <td>
+            <div class="fw-medium">
+              {{ item.product.name if item.product is defined and item.product else (item.name or item.product_name or 'Item') }}
+            </div>
+            {% if item.sku or (item.product is defined and item.product and item.product.sku) %}
+            <small class="text-muted">SKU: {{ item.sku or item.product.sku }}</small>
+            {% endif %}
+          </td>
+          <td class="text-center text-nowrap">{{ qty|int if qty == qty|int else qty }}</td>
+          <td class="text-end text-nowrap">{{ "%.2f"|format(unit_price) }}</td>
+          <td class="text-end text-nowrap fw-semibold">{{ "%.2f"|format(line_total) }}</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="5" class="text-center text-muted py-3">
+            No line items recorded for this transaction.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if transaction.notes %}
+  <div class="pt-2 border-top small">
+    <span class="text-muted d-block mb-1">Notes</span>
+    <p class="mb-0">{{ transaction.notes }}</p>
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="alert alert-warning" role="alert">
+    Transaction not found.
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
