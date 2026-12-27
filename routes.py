@@ -918,6 +918,13 @@ def new_sale():
 
     db.transactions.insert_one(transaction_details)
 
+    for item in items:
+        print(f"Processing item: {item}")
+        db.inventory.update_one(
+            {'_id': ObjectId(item.get('item_id'))},
+            {'$inc': {'quantity': -float(item.get('quantity', '0'))}}
+        )
+
     flash('Sale recorded successfully!', 'success')
     return redirect(url_for('home'))
 
@@ -945,13 +952,25 @@ def view_transaction(id):
         flash('Transaction not found!', 'error')
         return redirect(url_for('transactions'))
 
-    branches = db.branches.find({'organization_id': str(organization.get('_id'))})
-    
+    branches = list(db.branches.find({'organization_id': str(organization.get('_id'))}))
+        
     user['branch'] = next((branch for branch in branches if str(branch.get('_id')) == user.get('branch_id')), None)
 
     transaction['branch_name'] = next((branch.get('name') for branch in branches if str(branch.get('_id')) == transaction.get('branch_id')), None)
+    transaction['employee'] = db.users.find_one({'_id': ObjectId(transaction.get('user_id'))})
+
+    inventory_items = list(db.inventory.find({'organization_id': str(organization.get('_id'))}))
+    for i in inventory_items:
+        i['_id'] = str(i.get('_id'))
+
+    for tx_item in transaction.get('items', []):
+        inventory_item = next((i for i in inventory_items if str(i.get('_id')) == str(tx_item.get('item_id'))), None)
+        tx_item['item_name'] = inventory_item.get('name') if inventory_item else None
 
     return render_template('view_transaction.html',
                            user=user,
                            organization=organization,
-                           transaction=transaction)
+                           transaction=transaction,
+                           branches=branches,
+                           stock_items=inventory_items
+                           )

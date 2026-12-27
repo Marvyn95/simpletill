@@ -1,11 +1,19 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="container-fluid py-2 py-md-3">
-  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 d-print-none">
+<style>
+  @media print {
+    .transaction-scroll-container {
+      height: auto !important;
+      overflow: visible !important;
+    }
+  }
+</style>
+<div class="container-fluid py-2 py-md-3 pb-5 overflow-auto transaction-scroll-container" style="max-width: 100%; height: calc(100vh - 56px);">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 d-print-none position-sticky top-0 bg-body z-1 py-1">
     <div>
       <h2 class="h5 mb-0">
-        Transaction #{{ transaction.reference or transaction.id }}
+        Transaction #{{ transaction._id or '-' }}
       </h2>
     </div>
     <div class="d-flex gap-2">
@@ -19,10 +27,6 @@
   </div>
 
   {% if transaction %}
-  {% set total_price = (transaction.total if transaction.total is defined and transaction.total is not none else (transaction.total_amount if transaction.total_amount is defined and transaction.total_amount is not none else 0))|float %}
-  {% set total_paid = (transaction.total_paid if transaction.total_paid is defined and transaction.total_paid is not none else (transaction.amount_paid if transaction.amount_paid is defined and transaction.amount_paid is not none else 0))|float %}
-  {% set balance_remaining = (transaction.balance_remaining if transaction.balance_remaining is defined and transaction.balance_remaining is not none else (transaction.balance if transaction.balance is defined and transaction.balance is not none else (total_price - total_paid)))|float %}
-
   <!-- Minimal Top Summary -->
   <div class="row g-2 g-md-3 pb-2 pb-md-3 mb-3 border-bottom small">
     <div class="col-6 col-md-4">
@@ -33,8 +37,8 @@
       <div class="mb-1">
         <span class="text-muted d-block">Date &amp; Time</span>
         <span>
-          {% if transaction.created_at %}
-            {{ transaction.created_at.strftime('%Y-%m-%d %H:%M:%S') if transaction.created_at.strftime is defined else transaction.created_at }}
+          {% if transaction.timestamp %}
+            {{ transaction.timestamp.strftime('%d-%b-%Y %H:%M:%S') or '-' }}
           {% else %}
             —
           {% endif %}
@@ -55,13 +59,13 @@
       <div class="mb-1">
         <span class="text-muted d-block">Customer Name</span>
         <span class="fw-semibold">
-          {{ transaction.customer.name if transaction.customer and transaction.customer.name is defined else (transaction.customer or transaction.customer_name or 'Walk-in Customer') }}
+          {{ transaction.customer_name or '-' }}
         </span>
       </div>
       <div>
         <span class="text-muted d-block">Customer Phone</span>
         <span>
-          {{ transaction.customer.phone if transaction.customer and transaction.customer.phone is defined and transaction.customer.phone else (transaction.customer_phone or '—') }}
+          {{ transaction.customer_phone or '-' }}
         </span>
       </div>
     </div>
@@ -69,15 +73,15 @@
     <div class="col-12 col-md-4 pt-2 pt-md-0 border-top border-md-0">
       <div class="d-flex justify-content-between mb-1">
         <span class="text-muted">Total Price</span>
-        <span class="fw-semibold">{{ "%.2f"|format(total_price) }}</span>
+        <span class="fw-semibold">{{ "{:,.2f}".format(transaction.computed_total|float) }}</span>
       </div>
       <div class="d-flex justify-content-between mb-1">
         <span class="text-muted">Total Paid</span>
-        <span>{{ "%.2f"|format(total_paid) }}</span>
+        <span>{{ "{:,.2f}".format(transaction.total_paid|float) }}</span>
       </div>
       <div class="d-flex justify-content-between pt-1 border-top">
         <span class="text-muted fw-semibold">Balance Remaining</span>
-        <span class="fw-bold {% if balance_remaining > 0 %}text-danger{% endif %}">{{ "%.2f"|format(balance_remaining) }}</span>
+        <span class="fw-bold {% if transaction.computed_total|float - transaction.total_paid|float > 0 %}text-danger{% endif %}">{{ "{:,.2f}".format(transaction.computed_total|float - transaction.total_paid|float) }}</span>
       </div>
     </div>
   </div>
@@ -95,25 +99,17 @@
         </tr>
       </thead>
       <tbody>
-        {% set line_items = transaction.get('items', []) %}
-        {% for item in line_items %}
-        {% set unit_price = (item.unit_price if item.unit_price is defined else (item.price if item.price is defined else 0))|float %}
-        {% set qty = (item.quantity if item.quantity is defined else (item.qty if item.qty is defined else 1))|float %}
-        {% set item_discount = (item.discount if item.discount is defined and item.discount is not none else 0)|float %}
-        {% set line_total = (item.total if item.total is defined and item.total is not none else (unit_price * qty - item_discount))|float %}
+        {% for item in transaction.get('items', []) %}
         <tr>
           <td class="d-none d-sm-table-cell text-muted">{{ loop.index }}</td>
           <td>
             <div class="fw-medium">
-              {{ item.product.name if item.product is defined and item.product else (item.name or item.product_name or 'Item') }}
+              {{ item.item_name or '-' }}
             </div>
-            {% if item.sku or (item.product is defined and item.product and item.product.sku) %}
-            <small class="text-muted">SKU: {{ item.sku or item.product.sku }}</small>
-            {% endif %}
           </td>
-          <td class="text-center text-nowrap">{{ qty|int if qty == qty|int else qty }}</td>
-          <td class="text-end text-nowrap">{{ "%.2f"|format(unit_price) }}</td>
-          <td class="text-end text-nowrap fw-semibold">{{ "%.2f"|format(line_total) }}</td>
+          <td class="text-center text-nowrap">{{ item.quantity|int }}</td>
+          <td class="text-end text-nowrap">{{ "%.2f"|format(item.unit_price) }}</td>
+          <td class="text-end text-nowrap fw-semibold">{{ "%.2f"|format(item.quantity * item.unit_price) }}</td>
         </tr>
         {% else %}
         <tr>
@@ -132,10 +128,508 @@
     <p class="mb-0">{{ transaction.notes }}</p>
   </div>
   {% endif %}
+
+  <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top d-print-none">
+    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editTransactionModal">
+      Edit Transaction
+    </button>
+    <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteTransactionModal">
+      Delete Transaction
+    </button>
+  </div>
   {% else %}
   <div class="alert alert-warning" role="alert">
     Transaction not found.
   </div>
   {% endif %}
 </div>
+
+{% if transaction %}
+<!-- Edit Transaction Modal -->
+<style>
+  #editItemsTable th,
+  #editItemsTable td {
+    padding: 0.25rem 0.375rem;
+  }
+  #editItemsTable .edit-item-results {
+    max-height: 200px;
+    overflow-y: auto;
+    font-size: 0.875rem;
+  }
+  #editItemsTable .edit-item-option {
+    padding: 0.25rem 0.625rem;
+  }
+</style>
+<div class="modal fade" id="editTransactionModal" tabindex="-1" aria-labelledby="editTransactionModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <form method="POST" action="/transactions/{{ transaction._id }}/edit" id="editTransactionForm">
+        <div class="modal-header py-2 px-3">
+          <h5 class="modal-title" id="editTransactionModalLabel">Edit Transaction #{{ transaction._id }}</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-3">
+          <input type="hidden" id="editTransactionType" name="transaction_type" value="{{ transaction.transaction_type or transaction.type or 'Sale' }}">
+          <div class="row g-2 mb-2">
+            {% if branches is defined and branches %}
+            {% set selected_branch_id = (transaction.branch_id  | string) %}
+            <div class="col-md-6">
+              <label for="editBranchId" class="form-label form-label-sm mb-1">Branch</label>
+              <select class="form-select form-select-sm" id="editBranchId" name="branch_id" {% if selected_branch_id and user is defined and user.branch_id %}disabled{% endif %}>
+                <option value="" disabled {% if not selected_branch_id %}selected{% endif %}>Select a branch</option>
+                {% for branch in branches %}
+                  {% set b_id = branch._id | string %}
+                  <option value="{{ b_id }}" {% if selected_branch_id | string and b_id | string == selected_branch_id | string %}selected{% endif %}>{{ branch.name | trim }}</option>
+                {% endfor %}
+              </select>
+              {% if selected_branch_id and user is defined and user.branch_id %}
+                <input type="hidden" name="branch_id" value="{{ selected_branch_id }}">
+              {% endif %}
+            </div>
+            {% endif %}
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label form-label-sm mb-1">Item(s)</label>
+            <div class="table-responsive">
+              <table class="table table-sm table-bordered align-middle mb-0" id="editItemsTable">
+                <thead class="table-light">
+                  <tr>
+                    <th>Item Name</th>
+                    <th style="width: 130px;">Unit Price</th>
+                    <th style="width: 90px;">Qty</th>
+                    <th style="width: 42px;"></th>
+                  </tr>
+                </thead>
+                <tbody id="editItemsBody">
+                  {% for item in transaction.get('items', []) %}
+                  <tr class="edit-item-row">
+                    <td class="position-relative">
+                      <input type="hidden" class="edit-item-id" name="item_id[]" value="{{ item.item_id or item.id or item._id or '' }}">
+                      <input type="text" class="form-control form-control-sm edit-item-name" value="{{ item.item_name or item.name or '' }}" placeholder="Search stock items" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" required>
+                      <div class="dropdown-menu w-100 py-1 edit-item-results" role="listbox"></div>
+                    </td>
+                    <td>
+                      <input type="number" step="0.01" min="0" class="form-control form-control-sm edit-unit-price" name="unit_price[]" value="{{ '%.2f'|format(item.unit_price|float) }}" placeholder="0.00" required>
+                    </td>
+                    <td>
+                      <input type="number" step="1" min="1" class="form-control form-control-sm edit-quantity" name="quantity[]" value="{{ item.quantity|int }}" placeholder="1" required>
+                    </td>
+                    <td class="text-center">
+                      <button type="button" class="btn btn-sm btn-outline-danger remove-edit-row" title="Remove row">&times;</button>
+                    </td>
+                  </tr>
+                  {% endfor %}
+                  <tr class="edit-item-row">
+                    <td class="position-relative">
+                      <input type="hidden" class="edit-item-id" name="item_id[]">
+                      <input type="text" class="form-control form-control-sm edit-item-name" placeholder="Search stock items" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false">
+                      <div class="dropdown-menu w-100 py-1 edit-item-results" role="listbox"></div>
+                    </td>
+                    <td>
+                      <input type="number" step="0.01" min="0" class="form-control form-control-sm edit-unit-price" name="unit_price[]" placeholder="0.00">
+                    </td>
+                    <td>
+                      <input type="number" step="1" min="1" class="form-control form-control-sm edit-quantity" name="quantity[]" value="1" placeholder="1">
+                    </td>
+                    <td class="text-center">
+                      <button type="button" class="btn btn-sm btn-outline-danger remove-edit-row" title="Remove row" disabled>&times;</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="row g-2">
+            <div class="col-md-6">
+              <label for="editTotalPaid" class="form-label form-label-sm mb-1">Total Paid</label>
+              <input type="number" step="0.01" min="0" class="form-control form-control-sm" id="editTotalPaid" name="total_paid" value="{{ '%.2f'|format(transaction.total_paid|float) }}" placeholder="0.00" required>
+            </div>
+          </div>
+
+          <div class="row g-2 mt-1 {% if not (transaction.customer_name or transaction.customer_phone or (transaction.computed_total|float > 0 and transaction.total_paid|float < transaction.computed_total|float)) %}d-none{% endif %}" id="editCustomerFields">
+            <div class="col-md-6">
+              <label for="editCustomerName" class="form-label form-label-sm mb-1">Customer Name</label>
+              <input type="text" class="form-control form-control-sm" id="editCustomerName" name="customer_name" value="{{ transaction.customer_name or '' }}" placeholder="Enter customer name">
+            </div>
+            <div class="col-md-6">
+              <label for="editCustomerPhone" class="form-label form-label-sm mb-1">Phone Number</label>
+              <input type="tel" class="form-control form-control-sm" id="editCustomerPhone" name="customer_phone" value="{{ transaction.customer_phone or '' }}" placeholder="Enter phone number">
+            </div>
+          </div>
+
+          <div class="mt-2">
+            <label for="editNotes" class="form-label form-label-sm mb-1">Notes</label>
+            <textarea class="form-control form-control-sm" id="editNotes" name="notes" rows="2">{{ transaction.notes or '' }}</textarea>
+          </div>
+        </div>
+        <div class="modal-footer py-2 px-3">
+          <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-sm btn-primary">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script type="application/json" id="editStockItemsData">{{ stock_items | default([], true) | tojson }}</script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const tbody = document.getElementById('editItemsBody');
+  const totalPaidInput = document.getElementById('editTotalPaid');
+  const customerFields = document.getElementById('editCustomerFields');
+  const customerNameInput = document.getElementById('editCustomerName');
+  const customerPhoneInput = document.getElementById('editCustomerPhone');
+  const editForm = document.getElementById('editTransactionForm');
+  const editModal = document.getElementById('editTransactionModal');
+  if (!tbody || !editForm || !editModal) return;
+
+  const stockItems = JSON.parse(document.getElementById('editStockItemsData').textContent || '[]');
+  const initialTbodyHtml = tbody.innerHTML;
+  const initialTotalPaid = totalPaidInput.value;
+  const initialCustomerName = customerNameInput.value;
+  const initialCustomerPhone = customerPhoneInput.value;
+  let totalPaidEdited = Math.abs((parseFloat(totalPaidInput.value) || 0) - getComputedTotal()) > 0.009;
+
+  function closeResults(row) {
+    row.querySelector('.edit-item-results').classList.remove('show');
+    row.querySelector('.edit-item-name').setAttribute('aria-expanded', 'false');
+  }
+
+  function showResults(row) {
+    const input = row.querySelector('.edit-item-name');
+    const results = row.querySelector('.edit-item-results');
+    const query = input.value.trim().toLowerCase();
+    results.replaceChildren();
+    stockItems.forEach(item => {
+      const name = item.name ?? item.item_name ?? item.item;
+      if (typeof name !== 'string' || !name.toLowerCase().includes(query)) return;
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.className = 'dropdown-item edit-item-option';
+      option.setAttribute('role', 'option');
+      option.textContent = name;
+      option.addEventListener('click', function () {
+        input.value = name;
+        row.querySelector('.edit-item-id').value = item._id ?? item.id ?? item.item_id ?? '';
+        const rawPrice = item.price ?? item.unit_price ?? item.unit_cost;
+        const price = rawPrice !== null && rawPrice !== undefined && rawPrice !== '' ? Number(rawPrice) : NaN;
+        const priceInput = row.querySelector('.edit-unit-price');
+        if (Number.isFinite(price) && price >= 0) {
+          priceInput.value = price.toFixed(2);
+        } else {
+          priceInput.value = '';
+          priceInput.placeholder = '0.00';
+        }
+        const quantity = row.querySelector('.edit-quantity');
+        if (!quantity.value) quantity.value = '1';
+        closeResults(row);
+        updateRowStates();
+        updateTotalPaid();
+        ensureFreeRow(true);
+      });
+      results.appendChild(option);
+    });
+    const first = results.querySelector('.edit-item-option');
+    if (first) {
+      first.classList.add('active');
+      first.setAttribute('aria-selected', 'true');
+    }
+    results.classList.toggle('show', Boolean(first));
+    input.setAttribute('aria-expanded', String(Boolean(first)));
+  }
+
+  function createRow() {
+    const tr = document.createElement('tr');
+    tr.className = 'edit-item-row';
+    tr.innerHTML = `
+      <td class="position-relative">
+        <input type="hidden" class="edit-item-id" name="item_id[]">
+        <input type="text" class="form-control form-control-sm edit-item-name" placeholder="Search stock items" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false">
+        <div class="dropdown-menu w-100 py-1 edit-item-results" role="listbox"></div>
+      </td>
+      <td>
+        <input type="number" step="0.01" min="0" class="form-control form-control-sm edit-unit-price" name="unit_price[]" placeholder="0.00">
+      </td>
+      <td>
+        <input type="number" step="1" min="1" class="form-control form-control-sm edit-quantity" name="quantity[]" value="1" placeholder="1">
+      </td>
+      <td class="text-center">
+        <button type="button" class="btn btn-sm btn-outline-danger remove-edit-row" title="Remove row">&times;</button>
+      </td>
+    `;
+    return tr;
+  }
+
+  function isRowEmpty(row) {
+    const name = row.querySelector('.edit-item-name').value.trim();
+    const price = row.querySelector('.edit-unit-price').value.trim();
+    const qty = row.querySelector('.edit-quantity').value.trim();
+    return !name && !price && (!qty || qty === '1');
+  }
+
+  function isRowComplete(row) {
+    const name = row.querySelector('.edit-item-name').value.trim();
+    const price = row.querySelector('.edit-unit-price').value.trim();
+    const qty = row.querySelector('.edit-quantity').value.trim();
+    return Boolean(name && price && qty);
+  }
+
+  function updateRowStates() {
+    const rows = Array.from(tbody.querySelectorAll('.edit-item-row'));
+    const hasAnyFilled = rows.some(row => !isRowEmpty(row));
+
+    rows.forEach((row, index) => {
+      const inputs = row.querySelectorAll('input:not([type="hidden"])');
+      const removeBtn = row.querySelector('.remove-edit-row');
+      const shouldRequire = hasAnyFilled ? !isRowEmpty(row) : index === 0;
+
+      inputs.forEach(input => {
+        input.required = shouldRequire;
+      });
+
+      if (removeBtn) {
+        removeBtn.disabled = rows.length === 1 || (index === rows.length - 1 && isRowEmpty(row));
+      }
+    });
+  }
+
+  function getComputedTotal() {
+    let total = 0;
+    tbody.querySelectorAll('.edit-item-row').forEach(row => {
+      const price = parseFloat(row.querySelector('.edit-unit-price').value) || 0;
+      const qty = parseFloat(row.querySelector('.edit-quantity').value) || 0;
+      total += price * qty;
+    });
+    return Math.round(total * 100) / 100;
+  }
+
+  function updateCustomerFieldsVisibility() {
+    const computedTotal = getComputedTotal();
+    const rawPaid = totalPaidInput.value.trim();
+    const totalPaid = rawPaid === '' ? NaN : Math.round((parseFloat(rawPaid) || 0) * 100) / 100;
+    const isPartial = Number.isFinite(totalPaid) && computedTotal > 0 && totalPaid < computedTotal;
+    const hasCustomerInfo = customerNameInput.value.trim() !== '' || customerPhoneInput.value.trim() !== '';
+    const shouldShow = isPartial || hasCustomerInfo;
+
+    customerFields.classList.toggle('d-none', !shouldShow);
+    customerNameInput.required = isPartial;
+    customerPhoneInput.required = isPartial;
+    customerNameInput.disabled = !shouldShow;
+    customerPhoneInput.disabled = !shouldShow;
+  }
+
+  function updateTotalPaid() {
+    const total = getComputedTotal();
+    if (!totalPaidEdited) {
+      totalPaidInput.value = total.toFixed(2);
+    }
+    updateCustomerFieldsVisibility();
+  }
+
+  totalPaidInput.addEventListener('input', function () {
+    totalPaidEdited = totalPaidInput.value.trim() !== '';
+    updateCustomerFieldsVisibility();
+  });
+
+  function ensureFreeRow(focusNewRow) {
+    const rows = tbody.querySelectorAll('.edit-item-row');
+    const lastRow = rows[rows.length - 1];
+    if (!lastRow || !isRowEmpty(lastRow)) {
+      const newRow = createRow();
+      tbody.appendChild(newRow);
+      updateRowStates();
+      if (focusNewRow) {
+        newRow.querySelector('.edit-item-name').focus();
+      }
+      return newRow;
+    }
+    if (focusNewRow) {
+      lastRow.querySelector('.edit-item-name').focus();
+    }
+    return lastRow;
+  }
+
+  tbody.addEventListener('input', function (e) {
+    const row = e.target.closest('.edit-item-row');
+    if (!row) return;
+
+    if (e.target.classList.contains('edit-item-name')) {
+      row.querySelector('.edit-item-id').value = '';
+      showResults(row);
+    }
+    if (!isRowEmpty(row)) {
+      ensureFreeRow(false);
+    }
+    updateRowStates();
+    updateTotalPaid();
+  });
+
+  tbody.addEventListener('focusin', function (e) {
+    if (e.target.classList.contains('edit-item-name')) {
+      const row = e.target.closest('.edit-item-row');
+      tbody.querySelectorAll('.edit-item-row').forEach(other => {
+        if (other !== row) closeResults(other);
+      });
+      showResults(row);
+    }
+  });
+
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('#editItemsBody .position-relative')) {
+      tbody.querySelectorAll('.edit-item-row').forEach(closeResults);
+    }
+  });
+
+  tbody.addEventListener('change', function (e) {
+    const row = e.target.closest('.edit-item-row');
+    if (!row) return;
+
+    if (e.target.classList.contains('edit-quantity') && isRowComplete(row)) {
+      ensureFreeRow(true);
+    }
+  });
+
+  tbody.addEventListener('keydown', function (e) {
+    const row = e.target.closest('.edit-item-row');
+    if (!row) return;
+
+    if (e.target.classList.contains('edit-item-name')) {
+      const results = row.querySelector('.edit-item-results');
+      const options = Array.from(results.querySelectorAll('.edit-item-option'));
+      if (e.key === 'Escape' && results.classList.contains('show')) {
+        e.preventDefault();
+        e.stopPropagation();
+        closeResults(row);
+        return;
+      }
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && options.length) {
+        e.preventDefault();
+        if (!results.classList.contains('show')) {
+          showResults(row);
+          return;
+        }
+        const current = options.findIndex(option => option.classList.contains('active'));
+        const next = (current + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
+        options.forEach((option, index) => {
+          option.classList.toggle('active', index === next);
+          option.setAttribute('aria-selected', String(index === next));
+        });
+        options[next].scrollIntoView({ block: 'nearest' });
+        return;
+      }
+      if (e.key === 'Enter' && results.classList.contains('show')) {
+        e.preventDefault();
+        const active = results.querySelector('.edit-item-option.active');
+        if (active) active.click();
+        return;
+      }
+    }
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    if (e.target.classList.contains('edit-item-name')) {
+      row.querySelector('.edit-unit-price').focus();
+    } else if (e.target.classList.contains('edit-unit-price')) {
+      row.querySelector('.edit-quantity').focus();
+    } else if (e.target.classList.contains('edit-quantity')) {
+      if (!isRowEmpty(row)) {
+        ensureFreeRow(true);
+      }
+    }
+  });
+
+  tbody.addEventListener('click', function (e) {
+    const removeBtn = e.target.closest('.remove-edit-row');
+    if (!removeBtn || removeBtn.disabled) return;
+
+    const row = removeBtn.closest('.edit-item-row');
+    if (row) {
+      row.remove();
+      ensureFreeRow(false);
+      updateRowStates();
+      updateTotalPaid();
+    }
+  });
+
+  const editItemsInput = document.createElement('input');
+  editItemsInput.type = 'hidden';
+  editItemsInput.name = 'items';
+  editItemsInput.id = 'editItemsJson';
+  editItemsInput.value = '[]';
+  editForm.appendChild(editItemsInput);
+
+  editForm.addEventListener('submit', function () {
+    const rows = Array.from(tbody.querySelectorAll('.edit-item-row'));
+    const items = [];
+    rows.forEach(row => {
+      if (isRowEmpty(row)) {
+        if (rows.length > 1) {
+          row.querySelectorAll('input').forEach(input => {
+            input.disabled = true;
+          });
+        }
+        return;
+      }
+      const itemId = row.querySelector('.edit-item-id').value.trim();
+      const itemName = row.querySelector('.edit-item-name').value.trim();
+      const unitPrice = parseFloat(row.querySelector('.edit-unit-price').value) || 0;
+      const quantity = parseInt(row.querySelector('.edit-quantity').value, 10) || 0;
+      items.push({
+        item_id: itemId || null,
+        item_name: itemName,
+        unit_price: unitPrice,
+        quantity: quantity
+      });
+    });
+    editItemsInput.value = JSON.stringify(items);
+  });
+
+  function resetEditForm() {
+    editForm.reset();
+    tbody.innerHTML = initialTbodyHtml;
+    totalPaidInput.value = initialTotalPaid;
+    customerNameInput.value = initialCustomerName;
+    customerPhoneInput.value = initialCustomerPhone;
+    editItemsInput.value = '[]';
+    totalPaidEdited = Math.abs((parseFloat(totalPaidInput.value) || 0) - getComputedTotal()) > 0.009;
+    ensureFreeRow(false);
+    updateRowStates();
+    updateCustomerFieldsVisibility();
+  }
+
+  editModal.addEventListener('hidden.bs.modal', resetEditForm);
+
+  editModal.addEventListener('shown.bs.modal', function () {
+    const firstInput = tbody.querySelector('.edit-item-name');
+    if (firstInput) firstInput.focus();
+  });
+
+  ensureFreeRow(false);
+  updateRowStates();
+  updateCustomerFieldsVisibility();
+});
+</script>
+
+<!-- Delete Transaction Modal -->
+<div class="modal fade" id="deleteTransactionModal" tabindex="-1" aria-labelledby="deleteTransactionModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="POST" action="/transactions/{{ transaction._id }}/delete">
+        <div class="modal-header">
+          <h5 class="modal-title text-danger" id="deleteTransactionModalLabel">Delete Transaction #{{ transaction._id }}</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p class="mb-0 small">Are you sure you want to delete this transaction? This action cannot be undone.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-sm btn-danger">Delete Transaction</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
 {% endblock %}
