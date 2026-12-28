@@ -151,10 +151,17 @@
   #editItemsTable td {
     padding: 0.25rem 0.375rem;
   }
+  #editTransactionModal .table-responsive {
+    overflow: visible;
+  }
+  #editItemsTable td:focus-within {
+    z-index: 3;
+  }
   #editItemsTable .edit-item-results {
     max-height: 200px;
     overflow-y: auto;
     font-size: 0.875rem;
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.2);
   }
   #editItemsTable .edit-item-option {
     padding: 0.25rem 0.625rem;
@@ -163,13 +170,14 @@
 <div class="modal fade" id="editTransactionModal" tabindex="-1" aria-labelledby="editTransactionModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-lg modal-dialog-centered">
     <div class="modal-content">
-      <form method="POST" action="/transactions/{{ transaction._id }}/edit" id="editTransactionForm">
+      <form method="POST" action="{{ url_for('edit_sale_transaction') }}" id="editTransactionForm">
         <div class="modal-header py-2 px-3">
           <h5 class="modal-title" id="editTransactionModalLabel">Edit Transaction #{{ transaction._id }}</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body p-3">
-          <input type="hidden" id="editTransactionType" name="transaction_type" value="{{ transaction.transaction_type or transaction.type or 'Sale' }}">
+          <input type="hidden" id="editTransactionType" name="transaction_type" value="{{ transaction.transaction_type }}">
+          <input type="hidden" id="transaction_id" name="transaction_id" value="{{ transaction._id }}">
           <div class="row g-2 mb-2">
             {% if branches is defined and branches %}
             {% set selected_branch_id = (transaction.branch_id  | string) %}
@@ -191,6 +199,7 @@
 
           <div class="mb-2">
             <label class="form-label form-label-sm mb-1">Item(s)</label>
+            <div class="form-text mt-0 mb-1">Click an item field to browse stock, or type to search.</div>
             <div class="table-responsive">
               <table class="table table-sm table-bordered align-middle mb-0" id="editItemsTable">
                 <thead class="table-light">
@@ -376,6 +385,17 @@ document.addEventListener('DOMContentLoaded', function () {
     return Boolean(name && price && qty);
   }
 
+  function isStockItem(row) {
+    const id = row.querySelector('.edit-item-id').value.trim();
+    const name = row.querySelector('.edit-item-name').value.trim().toLowerCase();
+    return Boolean(id && name && stockItems.some(item => {
+      const stockId = item._id ?? item.id ?? item.item_id;
+      const stockName = item.name ?? item.item_name ?? item.item;
+      return stockId != null && String(stockId) === id &&
+        typeof stockName === 'string' && stockName.trim().toLowerCase() === name;
+    }));
+  }
+
   function updateRowStates() {
     const rows = Array.from(tbody.querySelectorAll('.edit-item-row'));
     const hasAnyFilled = rows.some(row => !isRowEmpty(row));
@@ -388,6 +408,9 @@ document.addEventListener('DOMContentLoaded', function () {
       inputs.forEach(input => {
         input.required = shouldRequire;
       });
+      row.querySelector('.edit-item-name').setCustomValidity(
+        !isRowEmpty(row) && !isStockItem(row) ? 'Select an item from the stock list.' : ''
+      );
 
       if (removeBtn) {
         removeBtn.disabled = rows.length === 1 || (index === rows.length - 1 && isRowEmpty(row));
@@ -559,7 +582,12 @@ document.addEventListener('DOMContentLoaded', function () {
   editItemsInput.value = '[]';
   editForm.appendChild(editItemsInput);
 
-  editForm.addEventListener('submit', function () {
+  editForm.addEventListener('submit', function (e) {
+    updateRowStates();
+    if (!editForm.reportValidity()) {
+      e.preventDefault();
+      return;
+    }
     const rows = Array.from(tbody.querySelectorAll('.edit-item-row'));
     const items = [];
     rows.forEach(row => {
@@ -572,12 +600,10 @@ document.addEventListener('DOMContentLoaded', function () {
         return;
       }
       const itemId = row.querySelector('.edit-item-id').value.trim();
-      const itemName = row.querySelector('.edit-item-name').value.trim();
       const unitPrice = parseFloat(row.querySelector('.edit-unit-price').value) || 0;
       const quantity = parseInt(row.querySelector('.edit-quantity').value, 10) || 0;
       items.push({
         item_id: itemId || null,
-        item_name: itemName,
         unit_price: unitPrice,
         quantity: quantity
       });
@@ -615,7 +641,8 @@ document.addEventListener('DOMContentLoaded', function () {
 <div class="modal fade" id="deleteTransactionModal" tabindex="-1" aria-labelledby="deleteTransactionModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
-      <form method="POST" action="/transactions/{{ transaction._id }}/delete">
+      <form method="POST" action="{{ url_for('delete_sale_transaction') }}">
+        <input type="hidden" id="transaction_id" name="transaction_id" value="{{ transaction._id }}">
         <div class="modal-header">
           <h5 class="modal-title text-danger" id="deleteTransactionModalLabel">Delete Transaction #{{ transaction._id }}</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>

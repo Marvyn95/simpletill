@@ -106,9 +106,12 @@ def home():
     for tx in transactions:
         tx['_id'] = str(tx['_id'])
         tx['branch'] = next((b for b in branches if str(b['_id']) == str(tx.get('branch_id'))), None)
-        for item in tx.get('items', []):
-            item_name = next((s.get('name') for s in stock_items if str(s['_id']) == str(item.get('item_id'))), None)
-            item['item_name'] = item_name if item_name else ''
+
+        if tx.get('transaction_type') == 'sale':
+            for item in tx.get('items', []):
+                item_name = next((s.get('name') for s in stock_items if str(s['_id']) == str(item.get('item_id'))), None)
+                item['item_name'] = item_name if item_name else ''
+        
         tx['timestamp_edited'] = tx.get('timestamp').strftime('%d %b %Y') if tx.get('timestamp') else ''
     
     return render_template('transactions.html',
@@ -950,7 +953,7 @@ def view_transaction(id):
 
     if not transaction:
         flash('Transaction not found!', 'error')
-        return redirect(url_for('transactions'))
+        return redirect(url_for('home'))
 
     branches = list(db.branches.find({'organization_id': str(organization.get('_id'))}))
         
@@ -974,3 +977,250 @@ def view_transaction(id):
                            branches=branches,
                            stock_items=inventory_items
                            )
+
+@app.route('/transactions/sale/edit', methods=['POST'])
+def edit_sale_transaction():
+    if 'user_id' not in session:
+        return redirect(url_for('signin'))
+
+    user = db.users.find_one({'_id': ObjectId(session['user_id'])})
+
+    if not user:
+        session.clear()
+        return redirect(url_for('signin'))
+
+    organization = db.organizations.find_one({'_id': ObjectId(user.get('organization_id'))})
+
+    if not organization:
+        flash('Organization not found!', 'error')
+        return redirect(url_for('signin'))
+
+    transaction_id = request.form.get('transaction_id')
+    transaction_type = request.form.get('transaction_type')
+    branch_id = request.form.get('branch_id')
+    
+    raw_items = request.form.get('items', '[]')
+    items = json.loads(raw_items)
+
+    total_paid = float(request.form.get('total_paid', 0))
+
+    customer_name = request.form.get('customer_name')
+    customer_phone = request.form.get('customer_phone')
+    edit_notes = request.form.get('notes')
+
+    computed_total = 0
+    for item in items:
+        unit_price = float(item.get('unit_price', 0))
+        quantity = int(item.get('quantity', 0))
+        computed_total += unit_price * quantity
+
+    transaction = db.transactions.find_one({'_id': ObjectId(transaction_id)})
+
+    if not transaction:
+        flash('Transaction not found!', 'error')
+        return redirect(url_for('view_transactions'))
+
+    for item in transaction.get('items', []):
+        db.inventory.update_one(
+            {'_id': ObjectId(item.get('item_id'))},
+            {'$inc': {'quantity': item.get('quantity', 0)}}
+        )
+
+    for item in items:
+        db.inventory.update_one(
+            {'_id': ObjectId(item.get('item_id'))},
+            {'$inc': {'quantity': -item.get('quantity', 0)}}
+        )
+
+    db.transactions.update_one(
+        {'_id': ObjectId(transaction_id)},
+        {'$set': {
+            'transaction_type': transaction_type,
+            'branch_id': branch_id,
+            'items': items,
+            'total_paid': str(total_paid),
+            'computed_total': str(computed_total),
+            'customer_name': customer_name,
+            'customer_phone': customer_phone,
+            'edit_notes': edit_notes,
+        }}
+    )
+
+    flash('Transaction updated successfully!', 'success')
+    return redirect(url_for('view_transaction', id=transaction_id))
+
+@app.route('/transactions/sale/delete', methods=['POST'])
+def delete_sale_transaction():
+
+    if 'user_id' not in session:
+        flash('You must be logged in to delete a transaction.', 'error')
+        return redirect(url_for('login'))
+
+    user = db.users.find_one({'_id': ObjectId(session['user_id'])})
+
+    if not user:
+        flash('User not found!', 'error')
+        return redirect(url_for('login'))
+
+    if user.get('role') not in ['admin', 'manager']:
+        flash('You do not have permission to delete this transaction.', 'error')
+        return redirect(url_for('view_transactions'))
+
+    transaction_id = request.form.get('transaction_id')
+    transaction = db.transactions.find_one({'_id': ObjectId(transaction_id)})
+
+    if not transaction:
+        flash('Transaction not found!', 'error')
+        return redirect(url_for('view_transactions'))
+
+    for item in transaction.get('items', []):
+        db.inventory.update_one(
+            {'_id': ObjectId(item.get('item_id'))},
+            {'$inc': {'quantity': item.get('quantity', 0)}}
+        )
+
+    db.transactions.delete_one({'_id': ObjectId(transaction_id)})
+
+    flash('Transaction deleted successfully!', 'success')
+    return redirect(url_for('home'))
+
+
+@app.route('/expenses/new', methods=['POST'])
+def new_expense():
+    if 'user_id' not in session:
+        flash('You must be logged in to add an expense.', 'error')
+        return redirect(url_for('login'))
+
+    user = db.users.find_one({'_id': ObjectId(session['user_id'])})
+
+    if not user:
+        flash('User not found!', 'error')
+        return redirect(url_for('login'))
+
+    branch_id = request.form.get('branch_id')
+    items = request.form.get('items')
+    total_paid = request.form.get('total_paid')
+
+    db.transactions.insert_one({
+        'organization_id': str(user.get('organization_id')),
+        'branch_id': str(branch_id),
+        'user_id': str(user.get('_id')),
+        'transaction_type': 'expense',
+        'items': items,
+        'total_paid': total_paid,
+        'timestamp': datetime.datetime.now()
+    })
+
+    flash('Expense added successfully!', 'success')
+    return redirect(url_for('home'))
+
+
+@app.route('/expenses/<id>', methods=['GET'])
+def view_expense(id):
+    if 'user_id' not in session:
+        flash('You must be logged in to view an expense.', 'error')
+        return redirect(url_for('login'))
+
+    user = db.users.find_one({'_id': ObjectId(session['user_id'])})
+
+    if not user:
+        flash('User not found!', 'error')
+        return redirect(url_for('login'))
+
+    organization = db.organizations.find_one({'_id': ObjectId(user.get('organization_id'))})
+
+    if not organization:
+        flash('Organization not found!', 'error')
+        return redirect(url_for('view_transactions'))
+
+    branches = list(db.branches.find({'organization_id': str(user.get('organization_id'))}))
+
+    user['branch'] = db.branches.find_one({'_id': ObjectId(user.get('branch_id'))})
+
+    expense = db.transactions.find_one({'_id': ObjectId(id), 'transaction_type': 'expense'})
+
+    if not expense:
+        flash('Expense not found!', 'error')
+        return redirect(url_for('home'))
+
+    expense['branch'] = db.branches.find_one({'_id': ObjectId(expense.get('branch_id'))})
+    expense['user'] = db.users.find_one({'_id': ObjectId(expense.get('user_id'))})
+
+    return render_template('view_expense.html',
+                           expense=expense,
+                           user=user,
+                           organization=organization,
+                           branches=branches
+                           )
+
+
+@app.route('/expenses/delete', methods=['POST'])
+def delete_expense():
+
+    if 'user_id' not in session:
+        flash('You must be logged in to delete an expense.', 'error')
+        return redirect(url_for('login'))
+
+    user = db.users.find_one({'_id': ObjectId(session['user_id'])})
+
+    if not user:
+        flash('User not found!', 'error')
+        return redirect(url_for('login'))
+
+    transaction_id = request.form.get('transaction_id')
+
+    expense = db.transactions.find_one({'_id': ObjectId(transaction_id)})
+
+    if not expense:
+        flash('Expense not found!', 'error')
+        return redirect(url_for('view_expense', id=transaction_id))
+    
+    db.transactions.delete_one({'_id': ObjectId(transaction_id)})
+
+    flash('Expense deleted successfully!', 'success')
+    return redirect(url_for('home'))
+
+
+@app.route('/expenses/edit', methods=['POST'])
+def edit_expense():
+    if 'user_id' not in session:
+        flash('You must be logged in to edit an expense.', 'error')
+        return redirect(url_for('login'))
+
+    user = db.users.find_one({'_id': ObjectId(session['user_id'])})
+
+    if not user:
+        flash('User not found!', 'error')
+        session.clear()
+        return redirect(url_for('login'))
+
+    organization = db.organizations.find_one({'_id': ObjectId(user.get('organization_id'))})
+
+    if not organization:
+        flash('Organization not found!', 'error')
+        return redirect(url_for('view_transactions'))
+
+    transaction_id = ObjectId(request.form.get('transaction_id'))
+
+    expense = db.transactions.find_one({'_id': transaction_id})
+
+    if not expense:
+        flash('Expense not found!', 'error')
+        return redirect(url_for('view_expense', id=transaction_id))
+
+    transaction_id = ObjectId(request.form.get('transaction_id'))
+    branch_id = request.form.get('branch_id')
+    items = request.form.get('items')
+    total_paid = request.form.get('total_paid')
+
+    db.transactions.update_one(
+        {'_id': transaction_id},
+        {'$set': {
+            'branch_id': str(branch_id),
+            'items': str(items),
+            'total_paid': float(total_paid)
+        }}
+    )
+
+    flash('Expense updated successfully!', 'success')
+    return redirect(url_for('view_expense', id=transaction_id))
