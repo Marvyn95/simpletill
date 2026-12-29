@@ -101,6 +101,22 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body py-2">
+
+          {% set selected_branch_id = session.get('selected_branch_id') or user.branch_id %}
+          <div class="mb-2">
+            <label for="saleBranchId" class="form-label form-label-sm mb-1">Branch</label>
+            <select class="form-select form-select-sm" id="saleBranchId" name="branch_id" required {% if selected_branch_id %}disabled{% endif %}>
+              <option value="" disabled {% if not selected_branch_id %}selected{% endif %}>Select a branch</option>
+              {% for branch in branches %}
+                {% set b_id = branch._id | string %}
+                <option value="{{ b_id }}" {% if selected_branch_id and selected_branch_id == b_id %}selected{% endif %}>{{ branch.name | trim }}</option>
+              {% endfor %}
+            </select>
+            {% if selected_branch_id %}
+              <input type="hidden" name="branch_id" value="{{ selected_branch_id }}">
+            {% endif %}
+          </div>
+
           <div class="mb-2">
             <label for="item_name" class="form-label form-label-sm mb-1">Item Name</label>
             <input type="text" class="form-control form-control-sm" id="item_name" name="name" placeholder="e.g. Sugar" required>
@@ -132,6 +148,18 @@
         </div>
         <div class="modal-body py-2">
           <input type="hidden" id="edit_item_id_{{ item._id }}" name="id" value="{{ item._id }}">
+
+          <div class="mb-2">
+            <label for="edit_branch_id_{{ item._id }}" class="form-label form-label-sm mb-1">Branch</label>
+            <select class="form-select form-select-sm" id="edit_branch_id_{{ item._id }}" name="branch_id" required>
+              <option value="" disabled {% if not item.branch_id %}selected{% endif %}>Select a branch</option>
+              {% for branch in branches %}
+                {% set b_id = branch._id | string %}
+                <option value="{{ b_id }}" {% if item.branch_id and item.branch_id == b_id %}selected{% endif %}>{{ branch.name | trim }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
           <div class="mb-2">
             <label for="edit_item_name_{{ item._id }}" class="form-label form-label-sm mb-1">Item Name</label>
             <input type="text" class="form-control form-control-sm" id="edit_item_name_{{ item._id }}" name="name" value="{{ item.name }}" required>

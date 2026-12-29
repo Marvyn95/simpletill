@@ -294,7 +294,25 @@
           </div>
         </div>
 
-        <div class="d-flex align-items-center gap-2 gap-md-3">
+        <div class="d-flex align-items-center justify-content-end flex-wrap gap-2 gap-md-3">
+
+          {% if user.role|lower in ['admin', 'administrator', 'manager'] %}
+            <form method="post" action="{{ url_for('select_branch') }}" class="d-flex align-items-center">
+              <select
+                name="branch_id"
+                class="form-select form-select-sm"
+                aria-label="Select branch"
+                onchange="this.form.submit()"
+              >
+                <option value="" {{ 'selected' if not session.get('selected_branch_id') else '' }}>All Outlets</option>
+                {% for branch in branches %}
+                  <option value="{{ branch._id }}" {{ 'selected' if session.get('selected_branch_id') == branch._id|string else '' }}>
+                    {{ branch.name }}
+                  </option>
+                {% endfor %}
+              </select>
+            </form>
+          {% endif %}
 
           <!-- <form class="d-none md-flex d-md-flex" role="search">
             <div class="input-group input-group-sm">

@@ -5,7 +5,7 @@
 	<div class="d-flex align-items-center justify-content-between mb-3">
 		<h2 class="h5 mb-0">Expense #{{ expense._id if expense else '-' }}</h2>
 		<div class="d-flex gap-2">
-			<a href="javascript:history.back()" class="btn btn-sm btn-outline-secondary">Back</a>
+			<a href="{{ url_for('home') }}" class="btn btn-sm btn-outline-secondary">Back</a>
 		</div>
 	</div>
 

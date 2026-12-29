@@ -96,12 +96,22 @@ def home():
 
     user['branch'] = db.branches.find_one({'_id': ObjectId(user.get('branch_id'))})
 
-    stock_items = list(db.inventory.find({'organization_id': user.get('organization_id')}))
+    stock_items_query = {'organization_id': user.get('organization_id')}
+    transaction_query = {'organization_id': user.get('organization_id')}
+
+    if session.get('selected_branch_id'):
+        transaction_query['branch_id'] = session.get('selected_branch_id')
+        stock_items_query['branch_id'] = session.get('selected_branch_id')
+
+    if user.get('branch_id'):
+        transaction_query['branch_id'] = user.get('branch_id')
+        stock_items_query['branch_id'] = user.get('branch_id')
+
+    transactions = list(db.transactions.find(transaction_query).sort('timestamp', -1))
+    stock_items = list(db.inventory.find(stock_items_query))
 
     for item in stock_items:
         item['_id'] = str(item['_id'])
-
-    transactions = list(db.transactions.find({'organization_id': user.get('organization_id')}))
 
     for tx in transactions:
         tx['_id'] = str(tx['_id'])
@@ -146,10 +156,24 @@ def inventory():
         return redirect(url_for('signin'))
 
     user['branch'] = db.branches.find_one({'_id': ObjectId(user.get('branch_id'))})
+    branches = list(db.branches.find({'organization_id': user.get('organization_id')}))
 
-    items = list(db.inventory.find({'organization_id': user.get('organization_id')}))
+    items_query = {'organization_id': user.get('organization_id')}
 
-    return render_template('inventory.html', user=user, organization=organization, items=items)
+    if session.get('selected_branch_id'):
+        items_query['branch_id'] = session.get('selected_branch_id')
+    
+    if user.get('branch_id'):
+        items_query['branch_id'] = user.get('branch_id')
+
+    items = list(db.inventory.find(items_query).sort('name', 1))
+
+    return render_template('inventory.html',
+                           user=user,
+                           organization=organization,
+                           items=items,
+                           branches=branches
+                           )
 
 
 @app.route('/reports')
@@ -575,15 +599,18 @@ def add_inventory_item():
         flash('You do not have permission to add inventory items!', 'error')
         return redirect(url_for('inventory'))
 
+    
+    branch_id = str(request.form.get('branch_id'))
     name = request.form.get('name')
     units = request.form.get('units')
 
-    item = db.inventory.find_one({'name': name, 'organization_id': str(organization.get('_id'))})
+    item = db.inventory.find_one({'name': name, 'branch_id': branch_id, 'organization_id': str(organization.get('_id'))})
     if item:
         flash('Inventory item with this name already exists!', 'error')
         return redirect(url_for('inventory'))
 
     db.inventory.insert_one({
+        'branch_id': branch_id,
         'name': name,
         'units': units,
         'organization_id': str(organization.get('_id')),
@@ -615,13 +642,14 @@ def update_inventory_item():
         flash('You do not have permission to update inventory items!', 'error')
         return redirect(url_for('inventory'))
 
-    item_id = request.form.get('id')
+    item_id = str(request.form.get('id'))
+    branch_id = str(request.form.get('branch_id'))
     name = request.form.get('name')
     units = request.form.get('units')
     quantity = request.form.get('quantity')
     price = request.form.get('price')
 
-    item = db.inventory.find_one({'name': name, 'organization_id': str(organization.get('_id')), '_id': {'$ne': ObjectId(item_id)}})
+    item = db.inventory.find_one({'name': name, 'branch_id': branch_id, 'organization_id': str(organization.get('_id')), '_id': {'$ne': ObjectId(item_id)}})
     
     if item:
         flash('Inventory item with this name already exists!', 'error')
@@ -630,6 +658,7 @@ def update_inventory_item():
     db.inventory.update_one(
         {'_id': ObjectId(item_id), 'organization_id': str(organization.get('_id'))},
         {'$set': {
+            'branch_id': branch_id,
             'name': name,
             'units': units,
             'quantity': float(quantity) if quantity else 0,
@@ -762,9 +791,26 @@ def stock_movement():
 
     user['branch'] = db.branches.find_one({'_id': ObjectId(user.get('branch_id'))}) if user.get('branch_id') else None
 
-    stock_movements = list(db.inventory_movement.find({'organization_id': str(organization.get('_id'))}).sort('date', -1))
+    branches = list(db.branches.find({'organization_id': str(organization.get('_id'))}))
 
-    items = list(db.inventory.find({'organization_id': str(organization.get('_id'))}))
+    stock_movements_query = {'organization_id': str(organization.get('_id'))}
+    items_query = {'organization_id': str(organization.get('_id'))}
+
+    if session.get('selected_branch_id'):
+        items_query['branch_id'] = session.get('selected_branch_id')
+
+    if user.get('branch_id'):
+        items_query['branch_id'] = str(user.get('branch_id'))
+
+    items = list(db.inventory.find(items_query).sort('name', 1))
+
+    items_ids = [str(item.get('_id')) for item in items]
+
+    if items_ids:
+        stock_movements_query['item_id'] = {'$in': items_ids}
+
+    stock_movements = list(db.inventory_movement.find(stock_movements_query).sort('date', -1))
+    
     employees = list(db.users.find({'organization_id': str(organization.get('_id'))}))
 
     for movement in stock_movements:
@@ -774,7 +820,7 @@ def stock_movement():
         movement['item_name'] = item.get('name') if item else 'Unknown'
         movement['formatted_date'] = movement.get('date').strftime('%d %b %Y') if movement.get('date') else 'Unknown'
 
-    return render_template('stock_movement.html', movements=stock_movements, user=user, organization=organization)
+    return render_template('stock_movement.html', movements=stock_movements, user=user, organization=organization, branches=branches)
 
 
 @app.route('/organization/inventory/stock_movement/edit', methods=['POST'])
@@ -962,7 +1008,8 @@ def view_transaction(id):
     transaction['branch_name'] = next((branch.get('name') for branch in branches if str(branch.get('_id')) == transaction.get('branch_id')), None)
     transaction['employee'] = db.users.find_one({'_id': ObjectId(transaction.get('user_id'))})
 
-    inventory_items = list(db.inventory.find({'organization_id': str(organization.get('_id'))}))
+    inventory_items = list(db.inventory.find({'organization_id': str(organization.get('_id')), 'branch_id': transaction.get('branch_id')}))
+    
     for i in inventory_items:
         i['_id'] = str(i.get('_id'))
 
@@ -1224,3 +1271,15 @@ def edit_expense():
 
     flash('Expense updated successfully!', 'success')
     return redirect(url_for('view_expense', id=transaction_id))
+
+
+@app.route('/select_branch', methods=['POST'])
+def select_branch():
+    branch_id = request.form.get('branch_id')
+    if branch_id:
+        session['selected_branch_id'] = branch_id
+    else:
+        session.pop('selected_branch_id', None)
+    return redirect(request.referrer or url_for('home'))
+
+
