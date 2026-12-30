@@ -1,5 +1,336 @@
 {% extends "base.html" %}
 
 {% block content %}
+<style>
+  .reports-container {
+    width: 100%;
+    margin: 0 auto;
+    padding: 1.5rem 1rem;
+  }
 
+  .reports-content {
+    display: grid;
+    grid-template-columns: minmax(250px, 0.8fr) minmax(0, 1.7fr);
+    align-items: start;
+    gap: 1rem;
+  }
+
+  .reports-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .reports-header h1 {
+    margin: 0;
+    font-size: 1.75rem;
+    font-weight: 700;
+  }
+
+  .reports-subtitle {
+    margin: 0.25rem 0 0;
+    color: #6b7280;
+    font-size: 0.95rem;
+  }
+
+  .calendar-card {
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    padding: 0.75rem;
+    margin-bottom: 0;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  }
+
+  .calendar-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.75rem;
+  }
+
+  .calendar-month-label {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: #111827;
+  }
+
+  .calendar-nav {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .calendar-nav button,
+  .calendar-today-btn {
+    background: #f3f4f6;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    padding: 0.35rem 0.75rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: #111827;
+    cursor: pointer;
+    text-decoration: none;
+  }
+
+  .calendar-nav button:hover,
+  .calendar-today-btn:hover {
+    background: #e5e7eb;
+  }
+
+  .calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 0.2rem;
+    text-align: center;
+  }
+
+  .calendar-weekday {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: #6b7280;
+    padding: 0.35rem 0;
+  }
+
+  .calendar-day {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 34px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: #1f2937;
+    text-decoration: none;
+    border: 1px solid transparent;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .calendar-day:hover {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+    color: #1d4ed8;
+  }
+
+  .calendar-day.is-today {
+    border-color: #2563eb;
+    font-weight: 700;
+  }
+
+  .calendar-day.is-selected {
+    background: #2563eb;
+    color: #ffffff;
+    border-color: #2563eb;
+    font-weight: 700;
+  }
+
+  .calendar-day.is-outside {
+    color: #9ca3af;
+  }
+
+  .report-section {
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    padding: 1.25rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  }
+
+  .report-section-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid #e5e7eb;
+  }
+
+  .report-section-header h2 {
+    margin: 0;
+    font-size: 1.2rem;
+    font-weight: 600;
+  }
+
+  .report-date-badge {
+    background: #eff6ff;
+    color: #1d4ed8;
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  @media (max-width: 700px) {
+    .reports-content {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+
+<div class="reports-container">
+  <header class="reports-header">
+    <div>
+      <h1>Daily Performance Reports</h1>
+      <p class="reports-subtitle">Select a date from the calendar to view that day's performance report.</p>
+    </div>
+
+    <form method="post" action="{{ url_for('generate_current_balance_report') }}" id="generateReportForm">
+      <input type="hidden" name="date" value="{{ today.strftime('%Y-%m-%d') }}" id="generateReportDate">
+      <button type="submit" class="calendar-today-btn">Generate Report</button>
+    </form>
+    
+    <a href="?" class="calendar-today-btn" id="todayLink">Today's Report</a>
+  </header>
+
+  <div class="reports-content">
+    <section class="calendar-card" aria-label="Report Date Calendar">
+    <div class="calendar-toolbar">
+      <div class="calendar-month-label" id="calendarMonthLabel"></div>
+      <div class="calendar-nav">
+        <button type="button" id="prevMonthBtn" aria-label="Previous month">&larr; Prev</button>
+        <button type="button" id="nextMonthBtn" aria-label="Next month">Next &rarr;</button>
+      </div>
+    </div>
+
+    <div class="calendar-grid" id="calendarGrid">
+      <div class="calendar-weekday">Sun</div>
+      <div class="calendar-weekday">Mon</div>
+      <div class="calendar-weekday">Tue</div>
+      <div class="calendar-weekday">Wed</div>
+      <div class="calendar-weekday">Thu</div>
+      <div class="calendar-weekday">Fri</div>
+      <div class="calendar-weekday">Sat</div>
+    </div>
+    </section>
+
+    <section class="report-section" aria-label="Daily Report Details">
+    <div class="report-section-header">
+      <h2>Performance Summary</h2>
+      <span class="report-date-badge" id="selectedDateLabel"></span>
+    </div>
+    {% block report_body %}
+    <p id="reportStatusText">Showing daily performance report for <strong id="reportDateInline"></strong>.</p>
+    {% endblock %}
+    </section>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const params = new URLSearchParams(window.location.search);
+    const today = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    const formatDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+    const todayStr = formatDate(today);
+    const paramDate = params.get("date");
+    const isValidDateParam = paramDate && /^\d{4}-\d{2}-\d{2}$/.test(paramDate) && !Number.isNaN(new Date(paramDate + "T00:00:00").getTime());
+    const selectedDateStr = isValidDateParam ? paramDate : todayStr;
+    const selectedDate = new Date(selectedDateStr + "T00:00:00");
+
+    let viewYear = selectedDate.getFullYear();
+    let viewMonth = selectedDate.getMonth();
+
+    const monthLabel = document.getElementById("calendarMonthLabel");
+    const grid = document.getElementById("calendarGrid");
+    const prevBtn = document.getElementById("prevMonthBtn");
+    const nextBtn = document.getElementById("nextMonthBtn");
+    const todayLink = document.getElementById("todayLink");
+    const selectedDateLabel = document.getElementById("selectedDateLabel");
+    const reportDateInline = document.getElementById("reportDateInline");
+
+    todayLink.href = `?date=${todayStr}`;
+
+    const formattedSelected = selectedDate.toLocaleDateString(undefined, {
+      weekday: "long",
+      year: "numeric",
+      month: "long",
+      day: "numeric"
+    });
+    selectedDateLabel.textContent = selectedDateStr === todayStr ? `Today · ${formattedSelected}` : formattedSelected;
+    if (reportDateInline) {
+      reportDateInline.textContent = formattedSelected;
+    }
+
+    function renderCalendar() {
+      const existingDays = grid.querySelectorAll(".calendar-day");
+      existingDays.forEach((el) => el.remove());
+
+      const firstDayOfMonth = new Date(viewYear, viewMonth, 1);
+      const startWeekday = firstDayOfMonth.getDay();
+      const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+      const daysInPrevMonth = new Date(viewYear, viewMonth, 0).getDate();
+
+      monthLabel.textContent = firstDayOfMonth.toLocaleDateString(undefined, {
+        month: "long",
+        year: "numeric"
+      });
+
+      for (let i = startWeekday - 1; i >= 0; i--) {
+        const dayNum = daysInPrevMonth - i;
+        const d = new Date(viewYear, viewMonth - 1, dayNum);
+        grid.appendChild(createDayLink(d, dayNum, true));
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const d = new Date(viewYear, viewMonth, day);
+        grid.appendChild(createDayLink(d, day, false));
+      }
+
+      const totalCells = startWeekday + daysInMonth;
+      const trailingCells = (7 - (totalCells % 7)) % 7;
+      for (let day = 1; day <= trailingCells; day++) {
+        const d = new Date(viewYear, viewMonth + 1, day);
+        grid.appendChild(createDayLink(d, day, true));
+      }
+    }
+
+    function createDayLink(dateObj, label, isOutside) {
+      const dateStr = formatDate(dateObj);
+      const link = document.createElement("a");
+      link.href = `?date=${dateStr}`;
+      link.textContent = label;
+      link.className = "calendar-day";
+      link.setAttribute("aria-label", `Load report for ${dateStr}`);
+
+      if (isOutside) {
+        link.classList.add("is-outside");
+      }
+      if (dateStr === todayStr) {
+        link.classList.add("is-today");
+      }
+      if (dateStr === selectedDateStr) {
+        link.classList.add("is-selected");
+        link.setAttribute("aria-current", "date");
+      }
+      return link;
+    }
+
+    prevBtn.addEventListener("click", () => {
+      viewMonth -= 1;
+      if (viewMonth < 0) {
+        viewMonth = 11;
+        viewYear -= 1;
+      }
+      renderCalendar();
+    });
+
+    nextBtn.addEventListener("click", () => {
+      viewMonth += 1;
+      if (viewMonth > 11) {
+        viewMonth = 0;
+        viewYear += 1;
+      }
+      renderCalendar();
+    });
+
+    renderCalendar();
+  })();
+</script>
 {% endblock %}

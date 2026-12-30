@@ -219,11 +219,14 @@
         <a class="nav-link {{ 'active' if request.endpoint == 'inventory' else '' }}" href="{{ url_for('inventory') }}"><i class="bi bi-box-seam"></i> Inventory</a>
       </li>
       <li class="nav-item">
-        <a class="nav-link {{ 'active' if request.endpoint == 'reports' else '' }}" href="{{ url_for('reports') }}"><i class="bi bi-bar-chart-line"></i> Reports</a>
+        <a class="nav-link {{ 'active' if request.endpoint == 'reports' else '' }}" href="{{ url_for('reports', date=today.strftime('%Y-%m-%d')) }}"><i class="bi bi-bar-chart-line"></i> Reports</a>
       </li>
+
+      {% if user.role in ['admin', 'manager'] %}
       <li class="nav-item">
         <a class="nav-link {{ 'active' if request.endpoint == 'organization' else '' }}" href="{{ url_for('organization') }}"><i class="bi bi-gear"></i> Organization</a>
       </li>
+      {% endif %}
     </ul>
 
     <div class="dashboard-card p-3 mt-4 bg-light border-0">
@@ -256,11 +259,14 @@
           <a class="nav-link {{ 'active' if request.endpoint == 'inventory' else '' }}" href="{{ url_for('inventory') }}"><i class="bi bi-box-seam"></i> Inventory</a>
         </li>
         <li class="nav-item">
-          <a class="nav-link {{ 'active' if request.endpoint == 'reports' else '' }}" href="{{ url_for('reports') }}"><i class="bi bi-bar-chart-line"></i> Reports</a>
+          <a class="nav-link {{ 'active' if request.endpoint == 'reports' else '' }}" href="{{ url_for('reports', date=today.strftime('%Y-%m-%d')) }}"><i class="bi bi-bar-chart-line"></i> Reports</a>
         </li>
+
+        {% if user.role in ['admin', 'manager'] %}
         <li class="nav-item">
           <a class="nav-link {{ 'active' if request.endpoint == 'organization' else '' }}" href="{{ url_for('organization') }}"><i class="bi bi-gear"></i> Organization</a>
         </li>
+        {% endif %}
 
       </ul>
       <div class="border-top pt-3 mt-3">

@@ -123,13 +123,15 @@ def home():
                 item['item_name'] = item_name if item_name else ''
         
         tx['timestamp_edited'] = tx.get('timestamp').strftime('%d %b %Y') if tx.get('timestamp') else ''
-    
+
+    today = datetime.datetime.today()
     return render_template('transactions.html',
                            user=user,
                            organization=organization,
                            stock_items=stock_items,
                            branches=branches,
-                           transactions=transactions
+                           transactions=transactions,
+                           today=today
                            )
 
 @app.route('/signout')
@@ -168,11 +170,14 @@ def inventory():
 
     items = list(db.inventory.find(items_query).sort('name', 1))
 
+    today = datetime.datetime.today()
+
     return render_template('inventory.html',
                            user=user,
                            organization=organization,
                            items=items,
-                           branches=branches
+                           branches=branches,
+                           today=today
                            )
 
 
@@ -194,7 +199,10 @@ def reports():
 
     user['branch'] = db.branches.find_one({'_id': ObjectId(user.get('branch_id'))})
 
-    return render_template('reports.html', user=user, organization=organization)
+    selected_date = datetime.datetime.strptime(request.args.get('date'), '%Y-%m-%d')
+
+    today = datetime.datetime.today()
+    return render_template('reports.html', user=user, organization=organization, today=today)
 
 
 @app.route('/organization')
@@ -227,12 +235,13 @@ def organization():
 
     for employee in employees:
         employee['branch'] = next((branch.get('name') for branch in branches if str(branch.get('_id')) == str(employee.get('branch_id'))), None)
-
+    today = datetime.datetime.today()
     return render_template('organization.html',
                            user=user,
                            organization=organization,
                            branches=branches,
-                           employees=employees
+                           employees=employees,
+                           today=today
                            )
 
 
@@ -1017,12 +1026,14 @@ def view_transaction(id):
         inventory_item = next((i for i in inventory_items if str(i.get('_id')) == str(tx_item.get('item_id'))), None)
         tx_item['item_name'] = inventory_item.get('name') if inventory_item else None
 
+    today = datetime.datetime.today()
     return render_template('view_transaction.html',
                            user=user,
                            organization=organization,
                            transaction=transaction,
                            branches=branches,
-                           stock_items=inventory_items
+                           stock_items=inventory_items,
+                           today=today
                            )
 
 @app.route('/transactions/sale/edit', methods=['POST'])
@@ -1192,12 +1203,13 @@ def view_expense(id):
 
     expense['branch'] = db.branches.find_one({'_id': ObjectId(expense.get('branch_id'))})
     expense['user'] = db.users.find_one({'_id': ObjectId(expense.get('user_id'))})
-
+    today = datetime.datetime.today()
     return render_template('view_expense.html',
                            expense=expense,
                            user=user,
                            organization=organization,
-                           branches=branches
+                           branches=branches,
+                           today=today
                            )
 
 
@@ -1281,5 +1293,18 @@ def select_branch():
     else:
         session.pop('selected_branch_id', None)
     return redirect(request.referrer or url_for('home'))
+
+
+@app.route('/generate_current_balance_report', methods=['POST'])
+def generate_current_balance_report():
+
+    date = request.form.get('date')
+
+    if not date:
+        flash('Please select a valid date.', 'error')
+        return redirect(request.referrer or url_for('home'))
+    
+    return redirect(url_for('reports', date=date))
+    
 
 
