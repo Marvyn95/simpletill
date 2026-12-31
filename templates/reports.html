@@ -2,17 +2,28 @@
 
 {% block content %}
 <style>
+  .reports-container,
+  .reports-container * {
+    box-sizing: border-box;
+  }
+
   .reports-container {
     width: 100%;
+    max-width: 1400px;
+    max-height: 100%;
     margin: 0 auto;
-    padding: 1.5rem 1rem;
+    padding: 0.75rem 0.75rem;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
   }
 
   .reports-content {
     display: grid;
-    grid-template-columns: minmax(250px, 0.8fr) minmax(0, 1.7fr);
+    grid-template-columns: minmax(220px, 0.72fr) minmax(0, 1.85fr);
     align-items: start;
-    gap: 1rem;
+    gap: 0.75rem;
+    min-width: 0;
   }
 
   .reports-header {
@@ -20,47 +31,59 @@
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
-    gap: 0.75rem;
-    margin-bottom: 1.25rem;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .reports-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
   }
 
   .reports-header h1 {
     margin: 0;
-    font-size: 1.75rem;
+    font-size: 1.35rem;
     font-weight: 700;
   }
 
   .reports-subtitle {
-    margin: 0.25rem 0 0;
+    margin: 0.15rem 0 0;
     color: #6b7280;
-    font-size: 0.95rem;
+    font-size: 0.82rem;
   }
 
   .calendar-card {
     background: #ffffff;
     border: 1px solid #e5e7eb;
-    border-radius: 10px;
-    padding: 0.75rem;
+    border-radius: 8px;
+    padding: 0.6rem;
     margin-bottom: 0;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+    min-width: 0;
+    position: sticky;
+    top: 0.5rem;
   }
 
   .calendar-toolbar {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 0.75rem;
+    gap: 0.35rem;
+    margin-bottom: 0.5rem;
   }
 
   .calendar-month-label {
-    font-size: 1.1rem;
+    font-size: 0.95rem;
     font-weight: 600;
     color: #111827;
   }
 
   .calendar-nav {
     display: flex;
-    gap: 0.5rem;
+    gap: 0.35rem;
   }
 
   .calendar-nav button,
@@ -68,8 +91,8 @@
     background: #f3f4f6;
     border: 1px solid #d1d5db;
     border-radius: 6px;
-    padding: 0.35rem 0.75rem;
-    font-size: 0.875rem;
+    padding: 0.25rem 0.55rem;
+    font-size: 0.8rem;
     font-weight: 500;
     color: #111827;
     cursor: pointer;
@@ -84,25 +107,25 @@
   .calendar-grid {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
-    gap: 0.2rem;
+    gap: 0.15rem;
     text-align: center;
   }
 
   .calendar-weekday {
-    font-size: 0.75rem;
+    font-size: 0.68rem;
     font-weight: 600;
     text-transform: uppercase;
     color: #6b7280;
-    padding: 0.35rem 0;
+    padding: 0.2rem 0;
   }
 
   .calendar-day {
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 34px;
-    border-radius: 6px;
-    font-size: 0.85rem;
+    min-height: 28px;
+    border-radius: 5px;
+    font-size: 0.78rem;
     font-weight: 500;
     color: #1f2937;
     text-decoration: none;
@@ -135,9 +158,11 @@
   .report-section {
     background: #ffffff;
     border: 1px solid #e5e7eb;
-    border-radius: 12px;
-    padding: 1.25rem;
+    border-radius: 10px;
+    padding: 0.85rem;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+    min-width: 0;
+    width: 100%;
   }
 
   .report-section-header {
@@ -145,24 +170,24 @@
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 1rem;
-    padding-bottom: 0.75rem;
+    gap: 0.4rem;
+    margin-bottom: 0.65rem;
+    padding-bottom: 0.5rem;
     border-bottom: 1px solid #e5e7eb;
   }
 
   .report-section-header h2 {
     margin: 0;
-    font-size: 1.2rem;
+    font-size: 1.05rem;
     font-weight: 600;
   }
 
   .report-date-badge {
     background: #eff6ff;
     color: #1d4ed8;
-    padding: 0.25rem 0.65rem;
+    padding: 0.2rem 0.55rem;
     border-radius: 999px;
-    font-size: 0.85rem;
+    font-size: 0.78rem;
     font-weight: 600;
   }
 
@@ -210,12 +235,266 @@
     </section>
 
     <section class="report-section" aria-label="Daily Report Details">
+    <style>
+      #reportStatusText {
+        margin: 0 0 0.65rem;
+        font-size: 0.95rem;
+      }
+
+      .report-table-wrapper {
+        max-width: 100%;
+        overflow-x: hidden;
+        margin-top: 0.45rem;
+        border: 1px solid #e5e7eb;
+        border-radius: 6px;
+      }
+
+      .report-table {
+        width: 100%;
+        table-layout: fixed;
+        border-collapse: collapse;
+        font-size: 0.84rem;
+        line-height: 1.35;
+        text-align: left;
+      }
+
+      .report-table th,
+      .report-table td {
+        padding: 0.45rem 0.55rem;
+        border-bottom: 1px solid #e5e7eb;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .report-table thead th {
+        background: #f9fafb;
+        color: #374151;
+        font-weight: 600;
+        font-size: 0.78rem;
+        padding: 0.5rem 0.55rem;
+        text-transform: uppercase;
+        letter-spacing: 0.01em;
+        white-space: normal;
+        word-break: break-word;
+        line-height: 1.2;
+        vertical-align: bottom;
+      }
+
+      .report-table th:first-child,
+      .report-table td:first-child {
+        width: 25%;
+      }
+
+      .report-table th.num-col,
+      .report-table td.num-col {
+        width: 15%;
+      }
+
+      .report-table tbody tr:last-child td {
+        border-bottom: none;
+      }
+
+      .report-table tbody tr:hover {
+        background: #f9fafb;
+      }
+
+      .report-table .num-col {
+        text-align: right;
+      }
+
+      .report-empty-row td {
+        text-align: center;
+        color: #6b7280;
+        padding: 0.85rem 0.5rem;
+        white-space: normal;
+      }
+
+      @media (max-width: 700px) {
+        .report-section {
+          padding: 0.65rem;
+        }
+
+        .report-table {
+          font-size: 0.76rem;
+        }
+
+        .report-table th,
+        .report-table td {
+          padding: 0.35rem 0.35rem;
+        }
+
+        .report-table thead th {
+          font-size: 0.72rem;
+          letter-spacing: 0;
+        }
+      }
+
+      @media (max-width: 480px) {
+        .report-table {
+          font-size: 0.7rem;
+        }
+
+        .report-table th,
+        .report-table td {
+          padding: 0.3rem 0.25rem;
+        }
+
+        .report-table thead th {
+          font-size: 0.66rem;
+        }
+      }
+
+      .balance-report-card {
+        margin-top: 0.75rem;
+        padding: 0.75rem;
+        background: #ffffff;
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+      }
+
+      .balance-report-card + .balance-report-card {
+        margin-top: 1rem;
+      }
+
+      .balance-report-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        margin-bottom: 0.55rem;
+      }
+
+      .balance-report-heading h3 {
+        margin: 0;
+        font-size: 0.9rem;
+        font-weight: 700;
+        color: #111827;
+      }
+
+      .report-summary-list {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.45rem;
+        margin-top: 0.85rem;
+        padding: 0.75rem 0 0;
+        border: none;
+        border-top: 2px solid #e5e7eb;
+        border-radius: 0;
+        background: transparent;
+      }
+
+      .report-summary-item {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.15rem;
+        min-width: 0;
+      }
+
+      .report-summary-label {
+        font-size: 0.78rem;
+        color: #6b7280;
+      }
+
+      .report-summary-value {
+        font-size: 0.88rem;
+        font-weight: 700;
+        color: #111827;
+        font-variant-numeric: tabular-nums;
+      }
+    </style>
     <div class="report-section-header">
       <h2>Performance Summary</h2>
       <span class="report-date-badge" id="selectedDateLabel"></span>
     </div>
     {% block report_body %}
-    <p id="reportStatusText">Showing daily performance report for <strong id="reportDateInline"></strong>.</p>
+
+    {% if not session.get('selected_branch_id') %}
+      <div class="report-branch-info" role="status">
+        Select branch to view reports.
+      </div>
+
+    {% elif not balance_reports %}
+      <div class="report-branch-info" role="status">
+        No balance reports available for the selected day.
+      </div>
+    
+    {% else %}
+    <p id="reportStatusText">Showing balance reports for <strong id="reportDateInline"></strong>.</p>
+
+    {% for balance_report in balance_reports %}
+    <article class="balance-report-card" aria-label="Balance report {{ loop.index }}">
+    {% set report_date = balance_report.get('date') %}
+    <div class="balance-report-heading">
+      <h3>Balance Report {{ loop.index }}</h3>
+      <time class="report-date-badge"{% if report_date %} datetime="{{ report_date.isoformat() }}"{% endif %}>
+        {% if report_date %}
+          {{ report_date.strftime('%d %b %Y, %I:%M %p') }}
+        {% else %}
+          Date and time unavailable
+        {% endif %}
+      </time>
+    </div>
+    <div class="report-table-wrapper">
+      <table class="report-table" id="dailyReportTable">
+        <thead>
+          <tr>
+            <th>Item name</th>
+            <th class="num-col">Opening Stock</th>
+            <th class="num-col">Restocks</th>
+            <th class="num-col">Sales</th>
+            <th class="num-col">Sales (ugx)</th>
+            <th class="num-col">Closing Stock</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in items %}
+          <tr>
+            <td>{{ item.name }}</td>
+            <td class="num-col">{{ balance_report.get('opening_stock', {}).get(item._id | string, {}).get('quantity', 0) }} {{ item.get('units', '') }}</td>
+            <td class="num-col">{{ balance_report.get('restocks_since_last_balance_report', {}).get(item._id | string, {}).get('quantity', 0) }}</td>
+            <td class="num-col">{{ balance_report.get('sales_since_last_balance_report', {}).get(item._id | string, {}).get('quantity', 0) }} {{ item.get('units', '') }}</td>
+            <td class="num-col">{{ balance_report.get('sales_since_last_balance_report', {}).get(item._id | string, {}).get('total_price', 0) }}</td>
+            <td class="num-col">{{ balance_report.get('closing_stock', {}).get(item._id | string, {}).get('quantity', 0) }} {{ item.get('units', '') }}</td>
+          </tr>
+          {% else %}
+          <tr class="report-empty-row">
+            <td colspan="6">No report data available for this date.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="report-summary-list" aria-label="Report Financial Summary">
+      <div class="report-summary-item">
+        <span class="report-summary-label">Total Sales (UGX):</span>
+        <span class="report-summary-value" id="summaryTotalSales">{{ "{:,.0f}".format(balance_report.get('total_sales', 0) or 0) }}</span>
+      </div>
+      <div class="report-summary-item">
+        <span class="report-summary-label">Total Stocking Costs (UGX):</span>
+        <span class="report-summary-value" id="summaryTotalStockingCosts">{{ "{:,.0f}".format(balance_report.get('restock_expenses', 0) or 0) }}</span>
+      </div>
+      <div class="report-summary-item">
+        <span class="report-summary-label">Total Debt (UGX):</span>
+        <span class="report-summary-value" id="summaryTotalDebt">{{ "{:,.0f}".format(balance_report.get('total_debt', 0) or 0) }}</span>
+      </div>
+      <div class="report-summary-item">
+        <span class="report-summary-label">Total Expenses (UGX):</span>
+        <span class="report-summary-value" id="summaryTotalExpenses">{{ "{:,.0f}".format(balance_report.get('total_expenses', 0) or 0) }}</span>
+      </div>
+      <div class="report-summary-item">
+        <span class="report-summary-label">Cash at Hand (UGX):</span>
+        <span class="report-summary-value" id="summaryActualCashLeft">{{ "{:,.0f}".format(balance_report.get('cash_at_hand', 0) or 0) }}</span>
+      </div>
+    </div>
+    </article>
+    {% endfor %}
+    
+    {% endif %}
+
     {% endblock %}
     </section>
   </div>

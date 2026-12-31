@@ -197,12 +197,42 @@ def reports():
         flash('Organization not found!', 'error')
         return redirect(url_for('signin'))
 
+    selected_branch_id = session.get('selected_branch_id') or user.get('branch_id')
+
+    branches = list(db.branches.find({'organization_id': user.get('organization_id')}))
+
     user['branch'] = db.branches.find_one({'_id': ObjectId(user.get('branch_id'))})
 
-    selected_date = datetime.datetime.strptime(request.args.get('date'), '%Y-%m-%d')
+    selected_date = request.args.get('date')
+
+    if  not selected_date:
+        balance_reports = []
+
+    elif not selected_branch_id:
+        balance_reports = []
+
+    else:
+        start_of_day = datetime.datetime.strptime(selected_date, '%Y-%m-%d')
+        end_of_day = start_of_day + datetime.timedelta(days=1)
+        
+        balance_reports = list(db.balance_reports.find({
+            'organization_id': user.get('organization_id'),
+            'branch_id': selected_branch_id,
+            'date': {'$gte': start_of_day, '$lt': end_of_day}
+        }).sort('date', 1))
+
+    items = list(db.inventory.find({'organization_id': user.get('organization_id'), 'branch_id': selected_branch_id}))
 
     today = datetime.datetime.today()
-    return render_template('reports.html', user=user, organization=organization, today=today)
+    
+    return render_template('reports.html',
+                           user=user,
+                           organization=organization,
+                           today=today, branches=branches,
+                           balance_reports=balance_reports,
+                           selected_date=selected_date,
+                           items=items
+                           )
 
 
 @app.route('/organization')
@@ -829,7 +859,13 @@ def stock_movement():
         movement['item_name'] = item.get('name') if item else 'Unknown'
         movement['formatted_date'] = movement.get('date').strftime('%d %b %Y') if movement.get('date') else 'Unknown'
 
-    return render_template('stock_movement.html', movements=stock_movements, user=user, organization=organization, branches=branches)
+    today = datetime.datetime.today()
+    return render_template('stock_movement.html',
+                           movements=stock_movements,
+                           user=user, organization=organization,
+                           branches=branches,
+                           today=today
+                           )
 
 
 @app.route('/organization/inventory/stock_movement/edit', methods=['POST'])
@@ -977,7 +1013,6 @@ def new_sale():
     db.transactions.insert_one(transaction_details)
 
     for item in items:
-        print(f"Processing item: {item}")
         db.inventory.update_one(
             {'_id': ObjectId(item.get('item_id'))},
             {'$inc': {'quantity': -float(item.get('quantity', '0'))}}
@@ -1298,12 +1333,226 @@ def select_branch():
 @app.route('/generate_current_balance_report', methods=['POST'])
 def generate_current_balance_report():
 
+    user_id = session.get('user_id')
+    
+    if not user_id:
+        flash('You must be logged in to generate a balance report.', 'error')
+        return redirect(url_for('signin'))
+
+    user = db.users.find_one({'_id': ObjectId(user_id)})
+
+    if not user:
+        session.clear()
+        flash('User not found!', 'error')
+        return redirect(url_for('signin'))
+
+    organization = db.organizations.find_one({'_id': ObjectId(user.get('organization_id'))})
+
+    if not organization:
+        flash('Organization not found!', 'error')
+        return redirect(url_for('signin'))
+
+    if user.get('branch_id'):
+        selected_branch_id = user.get('branch_id')
+    else:
+        selected_branch_id = session.get('selected_branch_id')
+
+    if not selected_branch_id:
+        flash('Please select a branch to generate the balance report.', 'error')
+        return redirect(request.referrer or url_for('home'))
+
     date = request.form.get('date')
 
     if not date:
         flash('Please select a valid date.', 'error')
         return redirect(request.referrer or url_for('home'))
+
+
+    # check if the number of balance reports for the selected date exceeds the limit
+    start_date = datetime.datetime.strptime(date, '%Y-%m-%d')
+    end_date = start_date + datetime.timedelta(days=1)
+
+    balance_reports_for_date = list(db.balance_reports.find({
+        'organization_id': str(organization.get('_id')),
+        'branch_id': selected_branch_id,
+        'date': {'$gte': start_date, '$lt': end_date}
+    }))
+
+    if len(balance_reports_for_date) == 3:
+        flash('You can only generate up to 3 balance reports a day.', 'error')
+        return redirect(request.referrer or url_for('home'))
+
+    if str(user.get('_id')) in [report.get('user_id') for report in balance_reports_for_date] and user.get('role') not in ['admin', 'manager']:
+        flash('Only Admins are allowed to generate more than one report per day', 'error')
+        return redirect(request.referrer or url_for('home'))
+
+    # check the database to see the latest balance report that was generated
+    previous_balance_report = db.balance_reports.find_one(
+        {'organization_id': str(organization.get('_id')), 'branch_id': selected_branch_id},
+        sort=[('date', -1)]
+    )
+
+    # capture opening stock (closing stock from the last balance report)
+    if not previous_balance_report:
+        inventory_items = list(db.inventory.find({'organization_id': str(organization.get('_id')), 'branch_id': selected_branch_id}))
+        opening_stock = {}
+        for item in inventory_items:
+            opening_stock[str(item.get('_id'))] = {
+                'quantity': float(0),
+                'units': item.get('units', 0),
+            }
+    else:
+        opening_stock = previous_balance_report.get('closing_stock', {})
+
+
+    # capture restocks for items since last balance report
+    items = list(db.inventory.find({'organization_id': str(organization.get('_id')), 'branch_id': selected_branch_id}))
+
+    branch_item_ids = [str(item.get('_id')) for item in items]
+
+    if not previous_balance_report:
+        
+        inventory_movements = list(db.inventory_movement.find({
+            'organization_id': str(organization.get('_id')),
+            'item_id': {'$in': branch_item_ids},
+            'movement_type': 'restock'
+        }))
+
+        restocks_since_last_balance_report = {}
+
+        for movement in inventory_movements:
+            item_id = movement.get('item_id')
+            if item_id not in restocks_since_last_balance_report:
+                restocks_since_last_balance_report[item_id] = {
+                    'quantity': 0,
+                    'unit_cost': movement.get('unit_cost', 0),
+                    'total_cost': 0
+                }
+            restocks_since_last_balance_report[item_id]['quantity'] += float(movement.get('quantity', 0))
+            restocks_since_last_balance_report[item_id]['total_cost'] += float(movement.get('quantity', 0)) * float(movement.get('unit_cost', 0))
     
+    else:
+
+        inventory_movements = list(db.inventory_movement.find({
+            'organization_id': str(organization.get('_id')),
+            'item_id': {'$in': branch_item_ids},
+            'movement_type': 'restock',
+            'date': {'$gt': previous_balance_report.get('date')}
+        }))
+
+        restocks_since_last_balance_report = {}
+        for movement in inventory_movements:
+            item_id = movement.get('item_id')
+            if item_id not in restocks_since_last_balance_report:
+                restocks_since_last_balance_report[item_id] = {
+                    'quantity': 0,
+                    'unit_cost': movement.get('unit_cost', 0),
+                    'total_cost': 0
+                }
+            restocks_since_last_balance_report[item_id]['quantity'] += float(movement.get('quantity', 0))
+            restocks_since_last_balance_report[item_id]['total_cost'] += float(movement.get('quantity', 0)) * float(movement.get('unit_cost', 0))
+
+    # capture sales for each items fromthe last balance report (quantity, unit_price, total_price)
+    if not previous_balance_report:
+        
+        sales = list(db.transactions.find({
+            'organization_id': str(organization.get('_id')),
+            'branch_id': selected_branch_id,
+            'transaction_type': 'sale'
+        }))
+
+        sales_since_last_balance_report = {}
+
+        for sale in sales:
+            for item in sale.get('items', []):
+                item_id = item.get('item_id')
+                if item_id not in sales_since_last_balance_report:
+                    sales_since_last_balance_report[item_id] = {
+                        'quantity': 0,
+                        'unit_price': item.get('unit_price', 0),
+                        'total_price': 0
+                    }
+                sales_since_last_balance_report[item_id]['quantity'] += float(item.get('quantity', 0))
+                sales_since_last_balance_report[item_id]['total_price'] += float(item.get('quantity', 0)) * float(item.get('unit_price', 0))
+
+    else:
+        sales = list(db.transactions.find({
+            'organization_id': str(organization.get('_id')),
+            'branch_id': selected_branch_id,
+            'transaction_type': 'sale',
+            'timestamp': {'$gt': previous_balance_report.get('date')}
+        }))
+
+        sales_since_last_balance_report = {}
+
+        for sale in sales:
+            for item in sale.get('items', []):
+                item_id = item.get('item_id')
+                if item_id not in sales_since_last_balance_report:
+                    sales_since_last_balance_report[item_id] = {
+                        'quantity': 0,
+                        'unit_price': item.get('unit_price', 0),
+                        'total_price': 0
+                    }
+                sales_since_last_balance_report[item_id]['quantity'] += float(item.get('quantity', 0))
+                sales_since_last_balance_report[item_id]['total_price'] += float(item.get('quantity', 0)) * float(item.get('unit_price', 0))
+
+
+    # capture current closing stock as of now
+    closing_stock = {}
+    for item in items:
+        closing_stock[str(item.get('_id'))] = {
+            'quantity': float(item.get('quantity', 0)),
+            'units': item.get('units', 0),
+        }
+
+    # get total_sales (UGX)
+    total_sales = sum(sale.get('total_price', 0) for sale in sales_since_last_balance_report.values())
+
+    # get total_debt (UGX)
+    total_debt = 0
+    for sale in sales:
+        if float(sale.get('total_paid', 0)) < float(sale.get('computed_total', 0)):
+            total_debt += (float(sale.get('computed_total', 0)) - float(sale.get('total_paid', 0)))
+
+    # get total expenses (UGX)
+    if not previous_balance_report:
+        expenses = list(db.transactions.find({
+            'organization_id': str(organization.get('_id')),
+            'branch_id': selected_branch_id,
+            'transaction_type': 'expense'
+        }))
+
+    else:
+        expenses = list(db.transactions.find({
+            'organization_id': str(organization.get('_id')),
+            'branch_id': selected_branch_id,
+            'transaction_type': 'expense',
+            'timestamp': {'$gt': previous_balance_report.get('date')}
+        }))
+
+    total_expenses = sum(float(expense.get('total_paid', 0)) for expense in expenses)
+
+    # actual cash left (cash_at_hand)
+    restock_expenses = sum(restock.get('total_cost', 0) for restock in restocks_since_last_balance_report.values())
+    cash_at_hand = total_sales - restock_expenses - total_expenses - total_debt 
+
+    db.balance_reports.insert_one({
+        'organization_id': str(organization.get('_id')),
+        'branch_id': selected_branch_id,
+        'user_id': str(user.get('_id')),
+        'date': datetime.datetime.now(),
+        'opening_stock': opening_stock,
+        'restocks_since_last_balance_report': restocks_since_last_balance_report,
+        'sales_since_last_balance_report': sales_since_last_balance_report,
+        'closing_stock': closing_stock,
+        'total_sales': total_sales,
+        'restock_expenses': restock_expenses,
+        'total_debt': total_debt,
+        'total_expenses': total_expenses,
+        'cash_at_hand': cash_at_hand
+    })
+
     return redirect(url_for('reports', date=date))
     
 
